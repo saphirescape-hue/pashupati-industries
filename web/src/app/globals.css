@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+:root {
+  --bg-outer: #eceae4;
+  --bg-app: #f7f6f2;
+  --surface: #ffffff;
+  --border: #e2dfd7;
+  --text-main: #18181b;
+  --text-muted: #64748b;
+  --accent: #0f766e;
+  --accent-strong: #115e59;
+}
+
+body {
+  background-color: var(--bg-outer);
+  color: var(--text-main);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+input, select, textarea, button {
+  font-size: 16px;
+}
