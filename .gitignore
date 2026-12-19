@@ -22,6 +22,9 @@ playwright/.cache/
 supabase/.temp/
 supabase/.branches/
 
+# Vercel
+.vercel/
+
 # OS
 .DS_Store
 Thumbs.db

@@ -11,19 +11,35 @@ export const DEMO_USERS = [
 
 export const DEMO_PASSWORD = "pashupati123";
 
-function getSupabaseStatus() {
+function getConnectionConfig() {
+  const envUrl = process.env.SUPABASE_URL;
+  const envAnon = process.env.SUPABASE_ANON_KEY;
+  const envService = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (envUrl && envService) {
+    return {
+      apiUrl: envUrl.replace(/\/$/, ""),
+      anonKey: envAnon || "",
+      serviceKey: envService,
+      writeLocalEnv: false,
+    };
+  }
+
   const raw = execSync("supabase status -o json", { encoding: "utf8" });
-  return JSON.parse(raw);
+  const status = JSON.parse(raw);
+  return {
+    apiUrl: status.API_URL,
+    anonKey: status.ANON_KEY || status.PUBLISHABLE_KEY,
+    serviceKey: status.SERVICE_ROLE_KEY || status.SECRET_KEY,
+    writeLocalEnv: true,
+  };
 }
 
 async function ensureDemoUsers() {
-  const status = getSupabaseStatus();
-  const apiUrl = status.API_URL;
-  const anonKey = status.ANON_KEY || status.PUBLISHABLE_KEY;
-  const serviceKey = status.SERVICE_ROLE_KEY || status.SECRET_KEY;
+  const { apiUrl, anonKey, serviceKey, writeLocalEnv } = getConnectionConfig();
 
-  if (!apiUrl || !anonKey || !serviceKey) {
-    throw new Error("Could not read API_URL / keys from `supabase status -o json`.");
+  if (!apiUrl || !serviceKey) {
+    throw new Error("Missing Supabase URL or service key.");
   }
 
   const headers = {
@@ -88,15 +104,16 @@ async function ensureDemoUsers() {
     }
   }
 
-  // Write web/.env.local cleanly
-  const envPath = resolve(process.cwd(), "web/.env.local");
-  const envBody = [
-    `NEXT_PUBLIC_SUPABASE_URL=${apiUrl}`,
-    `NEXT_PUBLIC_SUPABASE_ANON_KEY=${anonKey}`,
-    "",
-  ].join("\n");
-  writeFileSync(envPath, envBody, "utf8");
-  console.log(`Updated ${envPath}`);
+  if (writeLocalEnv && anonKey) {
+    const envPath = resolve(process.cwd(), "web/.env.local");
+    const envBody = [
+      `NEXT_PUBLIC_SUPABASE_URL=${apiUrl}`,
+      `NEXT_PUBLIC_SUPABASE_ANON_KEY=${anonKey}`,
+      "",
+    ].join("\n");
+    writeFileSync(envPath, envBody, "utf8");
+    console.log(`Updated ${envPath}`);
+  }
 }
 
 ensureDemoUsers().catch((err) => {
