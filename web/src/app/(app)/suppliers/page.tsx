@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { addSupplierAction, toggleSupplierActiveAction } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
 import { PhoneShell } from "@/components/Shell";
@@ -11,7 +12,7 @@ import {
   Fold,
   INPUT_CLASS,
 } from "@/components/ui";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 export default async function SuppliersPage({
@@ -19,14 +20,14 @@ export default async function SuppliersPage({
 }: {
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
-  const me = await requireMe();
-  const sp = await searchParams;
-  const supabase = await db();
+  const [sp, supabase] = await Promise.all([searchParams, db()]);
 
-  const { data: suppliers } = await supabase
-    .from("suppliers")
-    .select("*")
-    .order("name");
+  const [me, suppliersRes] = await Promise.all([
+    getMe(),
+    supabase.from("suppliers").select("*").order("name"),
+  ]);
+  if (!me) redirect("/login");
+  const suppliers = suppliersRes.data;
 
   const list = suppliers ?? [];
 

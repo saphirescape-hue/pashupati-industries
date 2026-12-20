@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { addCustomerAction, addPlantAction } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
 import { PhoneShell } from "@/components/Shell";
@@ -12,7 +13,7 @@ import {
   INPUT_CLASS,
 } from "@/components/ui";
 import { formatPlantLabel } from "@/lib/format";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 export default async function CustomersPage({
@@ -20,14 +21,14 @@ export default async function CustomersPage({
 }: {
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
-  const me = await requireMe();
-  const sp = await searchParams;
-  const supabase = await db();
+  const [sp, supabase] = await Promise.all([searchParams, db()]);
 
-  const [customersRes, plantsRes] = await Promise.all([
+  const [me, customersRes, plantsRes] = await Promise.all([
+    getMe(),
     supabase.from("customers").select("*").order("name"),
     supabase.from("plants").select("*").order("unit").order("section"),
   ]);
+  if (!me) redirect("/login");
 
   const customers = customersRes.data ?? [];
   const plants = plantsRes.data ?? [];

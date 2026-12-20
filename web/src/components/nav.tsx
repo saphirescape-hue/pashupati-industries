@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Boxes,
@@ -46,6 +46,23 @@ const TABS = [
   },
 ];
 
+function TabLabel({ label, active }: { label: string; active: boolean }) {
+  const { pending } = useLinkStatus();
+  return (
+    <span className="flex items-center gap-1">
+      <span className={pending && !active ? "text-[var(--accent)]" : ""}>
+        {label}
+      </span>
+      <span
+        aria-hidden
+        className={`h-1.5 w-1.5 rounded-full bg-[var(--accent)] transition-opacity ${
+          pending && !active ? "opacity-100 animate-ping" : "opacity-0"
+        }`}
+      />
+    </span>
+  );
+}
+
 export function BottomNav() {
   const pathname = usePathname();
 
@@ -62,14 +79,14 @@ export function BottomNav() {
             <Link
               key={tab.href}
               href={tab.href}
-              className={`flex min-h-[58px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition ${
+              className={`flex min-h-[58px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition active:scale-95 ${
                 active
                   ? "text-[var(--accent)]"
                   : "text-stone-500 hover:text-stone-800"
               }`}
             >
               <Icon className={`h-5 w-5 ${active ? "stroke-[2.4]" : "stroke-[1.9]"}`} />
-              <span>{tab.label}</span>
+              <TabLabel label={tab.label} active={active} />
             </Link>
           );
         })}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   addPoLineAction,
   addSupplierInvoiceAction,
@@ -37,7 +37,7 @@ import {
   todayIsoDate,
   type PurchaseStatus,
 } from "@/lib/format";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 const PO_TONE: Record<PurchaseStatus, Tone> = {
@@ -56,38 +56,42 @@ export default async function PurchaseDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
-  const me = await requireMe();
-  const { id } = await params;
-  const sp = await searchParams;
+  const [{ id }, sp, supabase] = await Promise.all([params, searchParams, db()]);
   const poId = Number(id);
 
-  const supabase = await db();
-  const [poRes, linesRes, invoicesRes, grnsRes, papersRes, looseRes] =
-    await Promise.all([
-      supabase.from("v_purchase_orders").select("*").eq("id", poId).single(),
-      supabase.from("v_purchase_lines").select("*").eq("po_id", poId).order("id"),
-      supabase
-        .from("supplier_invoices")
-        .select("*")
-        .eq("po_id", poId)
-        .order("invoice_date", { ascending: false }),
-      supabase
-        .from("grns")
-        .select("*")
-        .eq("po_id", poId)
-        .order("id", { ascending: false }),
-      supabase
-        .from("papers")
-        .select("*")
-        .eq("active", true)
-        .order("bf")
-        .order("gsm")
-        .order("width_inch"),
-      supabase.from("loose_materials").select("*").eq("active", true).order("name"),
-    ]);
+  const [me, poRes, linesRes, invoicesRes, grnsRes] = await Promise.all([
+    getMe(),
+    supabase.from("v_purchase_orders").select("*").eq("id", poId).single(),
+    supabase.from("v_purchase_lines").select("*").eq("po_id", poId).order("id"),
+    supabase
+      .from("supplier_invoices")
+      .select("*")
+      .eq("po_id", poId)
+      .order("invoice_date", { ascending: false }),
+    supabase
+      .from("grns")
+      .select("*")
+      .eq("po_id", poId)
+      .order("id", { ascending: false }),
+  ]);
+  if (!me) redirect("/login");
 
   const po = poRes.data;
   if (!po) notFound();
+
+  const [papersRes, looseRes] =
+    po.status === "draft"
+      ? await Promise.all([
+          supabase
+            .from("papers")
+            .select("*")
+            .eq("active", true)
+            .order("bf")
+            .order("gsm")
+            .order("width_inch"),
+          supabase.from("loose_materials").select("*").eq("active", true).order("name"),
+        ])
+      : [{ data: [] }, { data: [] }];
 
   const lines = linesRes.data ?? [];
   const invoices = invoicesRes.data ?? [];

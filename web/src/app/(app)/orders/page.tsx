@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { PhoneShell } from "@/components/Shell";
 import { BTN_PRIMARY, Card, Chip, Empty, Flash } from "@/components/ui";
 import { formatDate, formatIn, formatPlantLabel } from "@/lib/format";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 export default async function OrdersPage({
@@ -10,16 +11,19 @@ export default async function OrdersPage({
 }: {
   searchParams: Promise<{ show?: string; ok?: string; error?: string }>;
 }) {
-  const me = await requireMe();
-  const sp = await searchParams;
-  const showAll = sp.show === "all";
-
   const supabase = await db();
-  const { data: lines } = await supabase
-    .from("v_order_lines")
-    .select("*")
-    .order("po_date", { ascending: false })
-    .order("order_id", { ascending: false });
+  const [me, sp, linesRes] = await Promise.all([
+    getMe(),
+    searchParams,
+    supabase
+      .from("v_order_lines")
+      .select("*")
+      .order("po_date", { ascending: false })
+      .order("order_id", { ascending: false }),
+  ]);
+  if (!me) redirect("/login");
+  const showAll = sp.show === "all";
+  const lines = linesRes.data;
 
   const visibleLines = (lines ?? []).filter((l) =>
     showAll ? true : !l.cancelled && l.remaining_qty > 0

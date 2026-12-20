@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   addItemRecipeLayerAction,
   adjustFgStockAction,
@@ -26,7 +26,7 @@ import {
   formatPaperLabel,
   formatRupee,
 } from "@/lib/format";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 export default async function ItemDetailPage({
@@ -36,13 +36,11 @@ export default async function ItemDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
-  const me = await requireMe();
-  const { id } = await params;
-  const sp = await searchParams;
+  const [{ id }, sp, supabase] = await Promise.all([params, searchParams, db()]);
   const itemId = Number(id);
 
-  const supabase = await db();
-  const [itemRes, fgRes, recipeRes, papersRes, movesRes] = await Promise.all([
+  const [me, itemRes, fgRes, recipeRes, papersRes, movesRes] = await Promise.all([
+    getMe(),
     supabase.from("items").select("*").eq("id", itemId).single(),
     supabase.from("v_fg_stock").select("*").eq("item_id", itemId).single(),
     supabase
@@ -64,6 +62,7 @@ export default async function ItemDetailPage({
       .order("id", { ascending: false })
       .limit(15),
   ]);
+  if (!me) redirect("/login");
 
   const item = itemRes.data;
   if (!item) notFound();

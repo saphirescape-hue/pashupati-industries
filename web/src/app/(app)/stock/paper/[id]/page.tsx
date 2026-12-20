@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   recordReelMoveAction,
   updatePaperAlertAction,
@@ -25,7 +25,7 @@ import {
   formatPaperLabel,
   todayIsoDate,
 } from "@/lib/format";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 export default async function PaperDetailPage({
@@ -35,13 +35,11 @@ export default async function PaperDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
-  const me = await requireMe();
-  const { id } = await params;
-  const sp = await searchParams;
+  const [{ id }, sp, supabase] = await Promise.all([params, searchParams, db()]);
   const paperId = Number(id);
 
-  const supabase = await db();
-  const [stockRes, movesRes] = await Promise.all([
+  const [me, stockRes, movesRes] = await Promise.all([
+    getMe(),
     supabase.from("v_reel_stock").select("*").eq("paper_id", paperId).single(),
     supabase
       .from("reel_moves")
@@ -50,6 +48,7 @@ export default async function PaperDetailPage({
       .order("move_date", { ascending: false })
       .order("id", { ascending: false }),
   ]);
+  if (!me) redirect("/login");
 
   const stock = stockRes.data;
   if (!stock) notFound();

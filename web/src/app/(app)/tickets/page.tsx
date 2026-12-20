@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { resolveTicketAction } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
 import { PhoneShell } from "@/components/Shell";
@@ -20,7 +21,7 @@ import {
   TICKET_STATUS_LABELS,
   type GrnLineStatus,
 } from "@/lib/format";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 const ISSUE_TONE: Record<Exclude<GrnLineStatus, "ok">, Tone> = {
@@ -34,15 +35,15 @@ export default async function TicketsPage({
 }: {
   searchParams: Promise<{ filter?: string; ok?: string; error?: string }>;
 }) {
-  const me = await requireMe();
-  const sp = await searchParams;
+  const [sp, supabase] = await Promise.all([searchParams, db()]);
   const filter = sp.filter || "open";
 
-  const supabase = await db();
-  const { data: tickets } = await supabase
-    .from("v_tickets")
-    .select("*")
-    .order("id", { ascending: false });
+  const [me, ticketsRes] = await Promise.all([
+    getMe(),
+    supabase.from("v_tickets").select("*").order("id", { ascending: false }),
+  ]);
+  if (!me) redirect("/login");
+  const tickets = ticketsRes.data;
 
   const all = tickets ?? [];
   const filtered = all.filter((t) => {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { createSupplierPoAction } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
 import { PhoneShell } from "@/components/Shell";
@@ -21,7 +22,7 @@ import {
   PO_STATUS_LABELS,
   type PurchaseStatus,
 } from "@/lib/format";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 const PO_TONE: Record<PurchaseStatus, Tone> = {
@@ -38,11 +39,10 @@ export default async function PurchasePage({
 }: {
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
-  const me = await requireMe();
-  const sp = await searchParams;
-  const supabase = await db();
+  const [sp, supabase] = await Promise.all([searchParams, db()]);
 
-  const [posRes, suppliersRes] = await Promise.all([
+  const [me, posRes, suppliersRes] = await Promise.all([
+    getMe(),
     supabase
       .from("v_purchase_orders")
       .select("*")
@@ -53,6 +53,7 @@ export default async function PurchasePage({
       .eq("active", true)
       .order("name"),
   ]);
+  if (!me) redirect("/login");
 
   const pos = posRes.data ?? [];
   const suppliers = suppliersRes.data ?? [];

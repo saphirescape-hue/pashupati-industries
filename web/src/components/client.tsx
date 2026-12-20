@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, type ReactNode } from "react";
+import { useActionState, useState, useTransition, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { BTN_PRIMARY, Flash } from "./ui";
 import { ROLE_LABELS, type UserRole } from "@/lib/format";
@@ -84,6 +84,7 @@ export function RoleSwitcher({
   onSwitch: (formData: FormData) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
   const roles: UserRole[] = ["owner", "office", "store", "floor"];
 
   return (
@@ -93,9 +94,10 @@ export function RoleSwitcher({
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label="Switch demo role"
-        className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${ROLE_BADGE_CLASSES[currentRole]}`}
+        disabled={pending}
+        className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition disabled:opacity-70 ${ROLE_BADGE_CLASSES[currentRole]}`}
       >
-        <span>{ROLE_LABELS[currentRole]}</span>
+        <span>{pending ? "Switching…" : ROLE_LABELS[currentRole]}</span>
         <span className="text-[10px] opacity-70">▼</span>
       </button>
 
@@ -118,9 +120,11 @@ export function RoleSwitcher({
               {roles.map((r) => (
                 <form
                   key={r}
-                  action={async (fd) => {
+                  action={(fd) => {
                     setOpen(false);
-                    await onSwitch(fd);
+                    startTransition(async () => {
+                      await onSwitch(fd);
+                    });
                   }}
                 >
                   <input type="hidden" name="role" value={r} />

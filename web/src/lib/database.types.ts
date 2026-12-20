@@ -899,6 +899,7 @@ export interface Database {
         Returns: number;
       };
       reset_operational_data: { Args: Record<string, never>; Returns: undefined };
+      get_today_summary: { Args: Record<string, never>; Returns: Json };
     };
     Enums: {
       user_role: UserRole;

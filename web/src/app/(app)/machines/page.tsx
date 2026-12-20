@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { updateMachinePulseAction } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
 import { PhoneShell } from "@/components/Shell";
@@ -12,7 +13,7 @@ import {
   Notice,
 } from "@/components/ui";
 import { docJob, formatIn, STAGE_LABELS } from "@/lib/format";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 export default async function MachinesPage({
@@ -20,15 +21,14 @@ export default async function MachinesPage({
 }: {
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
-  const me = await requireMe();
-  const sp = await searchParams;
+  const [sp, supabase] = await Promise.all([searchParams, db()]);
+  const [me, machinesRes] = await Promise.all([
+    getMe(),
+    supabase.from("v_machine_status").select("*").order("machine_id"),
+  ]);
+  if (!me) redirect("/login");
   const isOwner = me.role === "owner";
-
-  const supabase = await db();
-  const { data: machines } = await supabase
-    .from("v_machine_status")
-    .select("*")
-    .order("machine_id");
+  const machines = machinesRes.data;
 
   return (
     <PhoneShell

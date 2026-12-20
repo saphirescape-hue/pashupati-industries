@@ -1,13 +1,14 @@
+import { redirect } from "next/navigation";
 import { PhoneShell } from "@/components/Shell";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 import { NewOrderForm } from "./NewOrderForm";
 
 export default async function NewOrderPage() {
-  const me = await requireMe();
   const supabase = await db();
 
-  const [customersRes, plantsRes, itemsRes] = await Promise.all([
+  const [me, customersRes, plantsRes, itemsRes] = await Promise.all([
+    getMe(),
     supabase.from("customers").select("id, name").eq("active", true).order("name"),
     supabase
       .from("plants")
@@ -21,6 +22,7 @@ export default async function NewOrderPage() {
       .eq("active", true)
       .order("code"),
   ]);
+  if (!me) redirect("/login");
 
   return (
     <PhoneShell title="New Customer PO" backHref="/orders" me={me}>

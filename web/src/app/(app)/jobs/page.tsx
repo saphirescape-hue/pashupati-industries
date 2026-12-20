@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { createStockJobAction } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
 import { PhoneShell } from "@/components/Shell";
@@ -21,7 +22,7 @@ import {
   JOB_STATUS_LABELS,
   type JobStatus,
 } from "@/lib/format";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 const STATUS_TONE: Record<JobStatus, Tone> = {
@@ -37,12 +38,10 @@ export default async function JobsPage({
 }: {
   searchParams: Promise<{ filter?: string; ok?: string; error?: string }>;
 }) {
-  const me = await requireMe();
-  const sp = await searchParams;
-  const filter = sp.filter || "active";
-
   const supabase = await db();
-  const [jobsRes, itemsRes] = await Promise.all([
+  const [me, sp, jobsRes, itemsRes] = await Promise.all([
+    getMe(),
+    searchParams,
     supabase.from("v_job_cards").select("*").order("id", { ascending: false }),
     supabase
       .from("items")
@@ -50,6 +49,8 @@ export default async function JobsPage({
       .eq("active", true)
       .order("code"),
   ]);
+  if (!me) redirect("/login");
+  const filter = sp.filter || "active";
 
   const allJobs = jobsRes.data ?? [];
   const items = itemsRes.data ?? [];

@@ -28,7 +28,7 @@ function cleanError(err: { message?: string; code?: string } | null | undefined,
   return err.message || fallback;
 }
 
-function revalidateAll() {
+function revalidateAll(includeLayout = false) {
   const paths = [
     "/",
     "/orders",
@@ -44,7 +44,9 @@ function revalidateAll() {
     "/more",
   ];
   for (const p of paths) revalidatePath(p);
-  revalidatePath("/", "layout");
+  if (includeLayout) {
+    revalidatePath("/", "layout");
+  }
 }
 
 function str(fd: FormData, key: string): string {
@@ -91,7 +93,7 @@ export async function loginAction(
     return { error: "Wrong email or password." };
   }
 
-  revalidateAll();
+  revalidateAll(true);
   redirect(nextPath.startsWith("/") ? nextPath : "/");
 }
 
@@ -102,13 +104,13 @@ export async function switchDemoRoleAction(formData: FormData): Promise<void> {
 
   const supabase = await db();
   await supabase.auth.signInWithPassword({ email, password: DEMO_PASS });
-  revalidateAll();
+  revalidateAll(true);
 }
 
 export async function signOutAction(): Promise<void> {
   const supabase = await db();
   await supabase.auth.signOut();
-  revalidateAll();
+  revalidateAll(true);
   redirect("/login");
 }
 
@@ -129,7 +131,7 @@ export async function setStaffRoleAction(
     return { error: cleanError(error, "Could not update role.") };
   }
 
-  revalidateAll();
+  revalidateAll(true);
   return { ok: "Staff role updated." };
 }
 
@@ -1219,9 +1221,8 @@ export async function resolveTicketAction(
   }
 
   const supabase = await db();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const userId = claimsData?.claims?.sub ?? null;
 
   const { error } = await supabase
     .from("tickets")
@@ -1229,7 +1230,7 @@ export async function resolveTicketAction(
       status: "resolved",
       resolution_remarks: resolutionRemarks,
       resolved_at: new Date().toISOString(),
-      resolved_by: user?.id ?? null,
+      resolved_by: userId,
     })
     .eq("id", ticketId);
 
@@ -1250,6 +1251,6 @@ export async function resetPrototypeAction(formData: FormData): Promise<void> {
   if (error) {
     redirect(`/more?error=${encodeURIComponent(error.message)}`);
   }
-  revalidateAll();
+  revalidateAll(true);
   redirect("/more?ok=Prototype+reset+to+baseline+seed");
 }

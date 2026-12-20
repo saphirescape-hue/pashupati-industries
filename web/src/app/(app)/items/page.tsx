@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { addItemAction } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
 import { PhoneShell } from "@/components/Shell";
@@ -13,7 +14,7 @@ import {
   INPUT_CLASS,
 } from "@/components/ui";
 import { formatIn, formatRupee } from "@/lib/format";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 export default async function ItemsPage({
@@ -21,15 +22,15 @@ export default async function ItemsPage({
 }: {
   searchParams: Promise<{ q?: string; ok?: string; error?: string }>;
 }) {
-  const me = await requireMe();
-  const sp = await searchParams;
+  const [sp, supabase] = await Promise.all([searchParams, db()]);
   const query = (sp.q || "").trim().toLowerCase();
 
-  const supabase = await db();
-  const { data: items } = await supabase
-    .from("v_fg_stock")
-    .select("*")
-    .order("code");
+  const [me, itemsRes] = await Promise.all([
+    getMe(),
+    supabase.from("v_fg_stock").select("*").order("code"),
+  ]);
+  if (!me) redirect("/login");
+  const items = itemsRes.data;
 
   const filtered = (items ?? []).filter((it) => {
     if (!query) return true;

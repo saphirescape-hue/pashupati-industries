@@ -12,19 +12,20 @@ export async function GET(
   }
 
   const supabase = await db();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [{ data: claimsData }, invRes] = await Promise.all([
+    supabase.auth.getClaims(),
+    supabase
+      .from("supplier_invoices")
+      .select("file_path")
+      .eq("id", invoiceId)
+      .single(),
+  ]);
 
-  if (!user) {
+  if (!claimsData?.claims?.sub) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { data: inv } = await supabase
-    .from("supplier_invoices")
-    .select("file_path")
-    .eq("id", invoiceId)
-    .single();
+  const inv = invRes.data;
 
   if (!inv?.file_path) {
     return NextResponse.json({ error: "No attachment found" }, { status: 404 });

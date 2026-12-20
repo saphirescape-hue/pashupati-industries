@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   addLooseMaterialAction,
   addPaperAction,
@@ -23,7 +24,7 @@ import {
   formatPaperLabel,
   todayIsoDate,
 } from "@/lib/format";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 export default async function StockPage({
@@ -37,26 +38,68 @@ export default async function StockPage({
     error?: string;
   }>;
 }) {
-  const me = await requireMe();
   const sp = await searchParams;
   const tab = sp.tab === "finished" || sp.tab === "loose" ? sp.tab : "reels";
   const filter = sp.filter || "all";
   const query = (sp.q || "").trim().toLowerCase();
 
   const supabase = await db();
-  const [reelsRes, fgRes, looseRes] = await Promise.all([
-    supabase
-      .from("v_reel_stock")
-      .select("*")
-      .eq("active", true)
-      .order("bf")
-      .order("gsm")
-      .order("width_inch"),
-    supabase.from("v_fg_stock").select("*").eq("active", true).order("code"),
-    supabase.from("v_loose_stock").select("*").eq("active", true).order("name"),
+
+  const [
+    me,
+    reelsDataRes,
+    reelsCountRes,
+    fgDataRes,
+    fgCountRes,
+    looseDataRes,
+    looseCountRes,
+  ] = await Promise.all([
+    getMe(),
+    tab === "reels"
+      ? supabase
+          .from("v_reel_stock")
+          .select("*")
+          .eq("active", true)
+          .order("bf")
+          .order("gsm")
+          .order("width_inch")
+      : Promise.resolve({ data: null }),
+    tab === "reels"
+      ? Promise.resolve({ count: null })
+      : supabase
+          .from("papers")
+          .select("id", { count: "exact", head: true })
+          .eq("active", true),
+    tab === "finished"
+      ? supabase.from("v_fg_stock").select("*").eq("active", true).order("code")
+      : Promise.resolve({ data: null }),
+    tab === "finished"
+      ? Promise.resolve({ count: null })
+      : supabase
+          .from("items")
+          .select("id", { count: "exact", head: true })
+          .eq("active", true),
+    tab === "loose"
+      ? supabase.from("v_loose_stock").select("*").eq("active", true).order("name")
+      : Promise.resolve({ data: null }),
+    tab === "loose"
+      ? Promise.resolve({ count: null })
+      : supabase
+          .from("loose_materials")
+          .select("id", { count: "exact", head: true })
+          .eq("active", true),
   ]);
 
-  const allReels = reelsRes.data ?? [];
+  if (!me) redirect("/login");
+
+  const allReels = reelsDataRes.data ?? [];
+  const fgItems = fgDataRes.data ?? [];
+  const looseItems = looseDataRes.data ?? [];
+
+  const reelsCount = tab === "reels" ? allReels.length : reelsCountRes.count ?? 0;
+  const fgCount = tab === "finished" ? fgItems.length : fgCountRes.count ?? 0;
+  const looseCount = tab === "loose" ? looseItems.length : looseCountRes.count ?? 0;
+
   const filteredReels = allReels.filter((r) => {
     if (filter === "low" && !r.is_low) return false;
     if (filter === "unweighed" && r.reels_unweighed === 0) return false;
@@ -67,18 +110,15 @@ export default async function StockPage({
     return true;
   });
 
-  const fgItems = fgRes.data ?? [];
-  const looseItems = looseRes.data ?? [];
-
   return (
     <PhoneShell title="Stock Ledger" subtitle="Reels · Finished · Loose" me={me}>
       <Flash error={sp.error} ok={sp.ok} />
 
       <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[var(--border)] bg-white p-1">
         {[
-          { key: "reels", label: `Reels (${allReels.length})` },
-          { key: "finished", label: `Finished (${fgItems.length})` },
-          { key: "loose", label: `Loose (${looseItems.length})` },
+          { key: "reels", label: `Reels (${reelsCount})` },
+          { key: "finished", label: `Finished (${fgCount})` },
+          { key: "loose", label: `Loose (${looseCount})` },
         ].map((t) => (
           <Link
             key={t.key}

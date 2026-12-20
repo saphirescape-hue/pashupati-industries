@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   cancelCustomerOrderAction,
   createJobFromOrderLineAction,
@@ -28,7 +28,7 @@ import {
   JOB_STATUS_LABELS,
   todayIsoDate,
 } from "@/lib/format";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 export default async function OrderDetailPage({
@@ -38,17 +38,19 @@ export default async function OrderDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
-  const me = await requireMe();
-  const { id } = await params;
-  const sp = await searchParams;
+  const [{ id }, sp, supabase] = await Promise.all([params, searchParams, db()]);
   const orderId = Number(id);
 
-  const supabase = await db();
-  const { data: lines } = await supabase
-    .from("v_order_lines")
-    .select("*")
-    .eq("order_id", orderId)
-    .order("order_line_id");
+  const [me, linesRes] = await Promise.all([
+    getMe(),
+    supabase
+      .from("v_order_lines")
+      .select("*")
+      .eq("order_id", orderId)
+      .order("order_line_id"),
+  ]);
+  if (!me) redirect("/login");
+  const lines = linesRes.data;
 
   if (!lines || lines.length === 0) {
     notFound();

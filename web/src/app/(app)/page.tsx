@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { PhoneShell } from "@/components/Shell";
 import { Card, Chip, Empty, Section, type Tone } from "@/components/ui";
 import {
@@ -6,70 +7,133 @@ import {
   formatIn,
   formatRupee,
   STAGE_LABELS,
+  type ProductionStage,
 } from "@/lib/format";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
-export default async function TodayPage() {
-  const me = await requireMe();
-  const supabase = await db();
+type TodaySummary = {
+  open_lines: number;
+  pending_pieces: number;
+  ready_lines: number;
+  ready_pieces: number;
+  need_jc_lines: number;
+  need_jc_pieces: number;
+  running_jobs: number;
+  waiting_jobs: number;
+  low_papers: number;
+  unweighed_papers: number;
+  open_tickets: number;
+  draft_pos: number;
+  total_payable: number;
+  running_machines: Array<{
+    machine_id: number;
+    name: string;
+    stage: ProductionStage;
+    current_job_card_id: number;
+    current_item_code: string;
+    job_qty: number;
+    open_counter_start: number | null;
+  }>;
+};
 
-  const [
-    orderLinesRes,
-    jobsRes,
-    papersRes,
-    ticketsRes,
-    posRes,
-    machinesRes,
-  ] = await Promise.all([
-    supabase
-      .from("v_order_lines")
-      .select("remaining_qty, fg_pcs, need_jc_qty, cancelled")
-      .eq("cancelled", false),
-    supabase
-      .from("v_job_cards")
-      .select("id, status")
-      .in("status", ["in_production", "awaiting_material"]),
-    supabase
-      .from("v_reel_stock")
-      .select("paper_id, is_low, reels_unweighed, active")
-      .eq("active", true),
-    supabase.from("tickets").select("id", { count: "exact", head: true }).eq("status", "open"),
-    supabase.from("v_purchase_orders").select("id, status, payable_amount"),
-    supabase
-      .from("v_machine_status")
-      .select("*")
-      .not("current_job_card_id", "is", null)
-      .order("machine_id"),
+export default async function TodayPage() {
+  const supabase = await db();
+  const [me, summaryRes] = await Promise.all([
+    getMe(),
+    supabase.rpc("get_today_summary"),
   ]);
 
-  const openLines = (orderLinesRes.data ?? []).filter((l) => l.remaining_qty > 0);
-  const pendingPieces = openLines.reduce((sum, l) => sum + l.remaining_qty, 0);
+  if (!me) redirect("/login");
 
-  const readyLines = openLines.filter((l) => l.fg_pcs > 0);
-  const readyPieces = readyLines.reduce(
-    (sum, l) => sum + Math.min(l.remaining_qty, l.fg_pcs),
-    0
-  );
+  const s = (summaryRes.data ?? {
+    open_lines: 0,
+    pending_pieces: 0,
+    ready_lines: 0,
+    ready_pieces: 0,
+    need_jc_lines: 0,
+    need_jc_pieces: 0,
+    running_jobs: 0,
+    waiting_jobs: 0,
+    low_papers: 0,
+    unweighed_papers: 0,
+    open_tickets: 0,
+    draft_pos: 0,
+    total_payable: 0,
+    running_machines: [],
+  }) as unknown as TodaySummary;
 
-  const needJcLines = openLines.filter((l) => l.need_jc_qty > 0);
-  const needJcPieces = needJcLines.reduce((sum, l) => sum + l.need_jc_qty, 0);
+  const runningMachines = s.running_machines ?? [];
 
-  const jobs = jobsRes.data ?? [];
-  const runningJobsCount = jobs.filter((j) => j.status === "in_production").length;
-  const waitingJobsCount = jobs.filter((j) => j.status === "awaiting_material").length;
-
-  const papers = papersRes.data ?? [];
-  const lowPaperCount = papers.filter((p) => p.is_low).length;
-  const unweighedCount = papers.filter((p) => p.reels_unweighed > 0).length;
-
-  const openTicketsCount = ticketsRes.count ?? 0;
-
-  const pos = posRes.data ?? [];
-  const toApproveCount = pos.filter((p) => p.status === "draft").length;
-  const totalPayable = pos.reduce((sum, p) => sum + Number(p.payable_amount || 0), 0);
-
-  const runningMachines = machinesRes.data ?? [];
+  const tiles = [
+    {
+      label: "PO lines pending",
+      value: formatIn(s.open_lines),
+      sub: `${formatIn(s.pending_pieces)} pcs to dispatch`,
+      href: "/orders",
+      tone: s.open_lines > 0 ? "teal" : "neutral",
+    },
+    {
+      label: "Ready to dispatch",
+      value: formatIn(s.ready_lines),
+      sub: `${formatIn(s.ready_pieces)} pcs in FG stock`,
+      href: "/orders",
+      tone: s.ready_lines > 0 ? "green" : "neutral",
+    },
+    {
+      label: "Need a job card",
+      value: formatIn(s.need_jc_lines),
+      sub: `${formatIn(s.need_jc_pieces)} pcs short`,
+      href: "/orders",
+      tone: s.need_jc_lines > 0 ? "amber" : "neutral",
+    },
+    {
+      label: "Jobs running",
+      value: formatIn(s.running_jobs),
+      sub:
+        s.waiting_jobs > 0
+          ? `${formatIn(s.waiting_jobs)} waiting for material`
+          : "None waiting for paper",
+      href: "/jobs",
+      tone: s.waiting_jobs > 0 ? "amber" : s.running_jobs > 0 ? "teal" : "neutral",
+    },
+    {
+      label: "Paper low",
+      value: formatIn(s.low_papers),
+      sub:
+        s.unweighed_papers > 0
+          ? `${formatIn(s.unweighed_papers)} specs unweighed`
+          : "All reels weighed",
+      href:
+        s.low_papers > 0
+          ? "/stock?tab=reels&filter=low"
+          : s.unweighed_papers > 0
+          ? "/stock?tab=reels&filter=unweighed"
+          : "/stock?tab=reels",
+      tone: s.low_papers > 0 ? "red" : s.unweighed_papers > 0 ? "amber" : "green",
+    },
+    {
+      label: "Open tickets",
+      value: formatIn(s.open_tickets),
+      sub: s.open_tickets > 0 ? "Supplier issues open" : "All clear",
+      href: "/tickets",
+      tone: s.open_tickets > 0 ? "red" : "neutral",
+    },
+    {
+      label: "Supplier POs to approve",
+      value: formatIn(s.draft_pos),
+      sub: s.draft_pos > 0 ? "Needs Owner approval" : "None pending",
+      href: "/purchase",
+      tone: s.draft_pos > 0 ? "amber" : "neutral",
+    },
+    {
+      label: "Payable",
+      value: formatRupee(s.total_payable),
+      sub: "Invoiced minus paid",
+      href: "/purchase",
+      tone: Number(s.total_payable) > 0 ? "blue" : "neutral",
+    },
+  ] as const;
 
   const TILE_BORDER: Record<Tone, string> = {
     neutral: "border-[var(--border)]",
@@ -88,76 +152,6 @@ export default async function TodayPage() {
     red: "text-rose-800",
     blue: "text-sky-900",
   };
-
-  const tiles = [
-    {
-      label: "PO lines pending",
-      value: formatIn(openLines.length),
-      sub: `${formatIn(pendingPieces)} pcs to dispatch`,
-      href: "/orders",
-      tone: openLines.length > 0 ? "teal" : "neutral",
-    },
-    {
-      label: "Ready to dispatch",
-      value: formatIn(readyLines.length),
-      sub: `${formatIn(readyPieces)} pcs in FG stock`,
-      href: "/orders",
-      tone: readyLines.length > 0 ? "green" : "neutral",
-    },
-    {
-      label: "Need a job card",
-      value: formatIn(needJcLines.length),
-      sub: `${formatIn(needJcPieces)} pcs short`,
-      href: "/orders",
-      tone: needJcLines.length > 0 ? "amber" : "neutral",
-    },
-    {
-      label: "Jobs running",
-      value: formatIn(runningJobsCount),
-      sub:
-        waitingJobsCount > 0
-          ? `${formatIn(waitingJobsCount)} waiting for material`
-          : "None waiting for paper",
-      href: "/jobs",
-      tone: waitingJobsCount > 0 ? "amber" : runningJobsCount > 0 ? "teal" : "neutral",
-    },
-    {
-      label: "Paper low",
-      value: formatIn(lowPaperCount),
-      sub:
-        unweighedCount > 0
-          ? `${formatIn(unweighedCount)} specs unweighed`
-          : "All reels weighed",
-      href:
-        lowPaperCount > 0
-          ? "/stock?tab=reels&filter=low"
-          : unweighedCount > 0
-          ? "/stock?tab=reels&filter=unweighed"
-          : "/stock?tab=reels",
-      tone: lowPaperCount > 0 ? "red" : unweighedCount > 0 ? "amber" : "green",
-    },
-    {
-      label: "Open tickets",
-      value: formatIn(openTicketsCount),
-      sub: openTicketsCount > 0 ? "Supplier issues open" : "All clear",
-      href: "/tickets",
-      tone: openTicketsCount > 0 ? "red" : "neutral",
-    },
-    {
-      label: "Supplier POs to approve",
-      value: formatIn(toApproveCount),
-      sub: toApproveCount > 0 ? "Needs Owner approval" : "None pending",
-      href: "/purchase",
-      tone: toApproveCount > 0 ? "amber" : "neutral",
-    },
-    {
-      label: "Payable",
-      value: formatRupee(totalPayable),
-      sub: "Invoiced minus paid",
-      href: "/purchase",
-      tone: totalPayable > 0 ? "blue" : "neutral",
-    },
-  ] as const;
 
   return (
     <PhoneShell title="Today" subtitle="Pashupati Industries" me={me}>
@@ -214,7 +208,7 @@ export default async function TodayPage() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-bold text-stone-900">
-                        {docJob(m.current_job_card_id!)}
+                        {docJob(m.current_job_card_id)}
                       </span>
                       <Chip tone="teal">{STAGE_LABELS[m.stage]}</Chip>
                     </div>

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { setStaffRoleAction } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
 import { PhoneShell } from "@/components/Shell";
@@ -10,7 +11,7 @@ import {
   Notice,
 } from "@/components/ui";
 import { ROLE_LABELS, type UserRole } from "@/lib/format";
-import { requireMe } from "@/lib/supabase/me";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 export default async function StaffPage({
@@ -18,15 +19,14 @@ export default async function StaffPage({
 }: {
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
-  const me = await requireMe();
-  const sp = await searchParams;
+  const [sp, supabase] = await Promise.all([searchParams, db()]);
+  const [me, staffRes] = await Promise.all([
+    getMe(),
+    supabase.from("profiles").select("*").order("created_at"),
+  ]);
+  if (!me) redirect("/login");
   const isOwner = me.role === "owner";
-
-  const supabase = await db();
-  const { data: staff } = await supabase
-    .from("profiles")
-    .select("*")
-    .order("created_at");
+  const staff = staffRes.data;
 
   const roles: UserRole[] = ["owner", "office", "store", "floor"];
 
