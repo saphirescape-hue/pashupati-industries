@@ -71,6 +71,31 @@ function int(fd: FormData, key: string): number | null {
   return n === null ? null : Math.trunc(n);
 }
 
+function formatPaperLowWarn(p: {
+  bf: number;
+  gsm: number;
+  width_inch: number;
+  colour: string;
+  reels_balance: number;
+  low_stock_reels: number;
+  kg_balance: number;
+  low_stock_kg: number;
+  is_low: boolean;
+  is_low_kg: boolean;
+  is_low_reels: boolean;
+}): string | undefined {
+  if (!p.is_low) return undefined;
+  const label = `${p.bf} BF · ${p.gsm} GSM · ${p.width_inch}″ ${p.colour}`;
+  const reelWord = p.reels_balance === 1 ? "reel" : "reels";
+  if (p.is_low_reels && p.is_low_kg) {
+    return `Low stock alert: ${label} is at ${p.reels_balance} ${reelWord} (${p.kg_balance} kg) — below minimum ${p.low_stock_reels} reels & ${p.low_stock_kg} kg.`;
+  }
+  if (p.is_low_reels) {
+    return `Low stock alert: ${label} is at ${p.reels_balance} ${reelWord} — below minimum ${p.low_stock_reels} reels.`;
+  }
+  return `Low stock alert: ${label} is at ${p.kg_balance} kg — below minimum ${p.low_stock_kg} kg.`;
+}
+
 // ---------------------------------------------------------------------------
 // Auth & Demo Role Switcher
 // ---------------------------------------------------------------------------
@@ -381,9 +406,13 @@ export async function addPaperAction(
   const widthInch = num(formData, "width_inch");
   const colour = str(formData, "colour") || "Kraft";
   const lowStockKg = num(formData, "low_stock_kg") ?? 500;
+  const lowStockReels = int(formData, "low_stock_reels") ?? 3;
 
   if (!bf || !gsm || !widthInch || bf <= 0 || gsm <= 0 || widthInch <= 0) {
     return { error: "Enter valid BF, GSM, and width in inches." };
+  }
+  if (lowStockKg < 0 || lowStockReels < 0) {
+    return { error: "Minimum stock levels cannot be negative." };
   }
 
   const supabase = await db();
@@ -393,6 +422,7 @@ export async function addPaperAction(
     width_inch: widthInch,
     colour,
     low_stock_kg: lowStockKg,
+    low_stock_reels: lowStockReels,
   });
 
   if (error) return { error: cleanError(error, "Could not add paper spec.") };
@@ -774,12 +804,13 @@ export async function issueRecipePaperAction(formData: FormData): Promise<void> 
   if (paperIds.length > 0) {
     const { data: lowPapers } = await supabase
       .from("v_reel_stock")
-      .select("bf, gsm, width_inch, colour, kg_balance, low_stock_kg")
+      .select(
+        "bf, gsm, width_inch, colour, reels_balance, low_stock_reels, kg_balance, low_stock_kg, is_low, is_low_kg, is_low_reels"
+      )
       .in("paper_id", paperIds)
       .eq("is_low", true);
     if (lowPapers && lowPapers.length > 0) {
-      const p = lowPapers[0];
-      warnMsg = `Low stock alert: ${p.bf} BF · ${p.gsm} GSM · ${p.width_inch}″ ${p.colour} dropped to ${p.kg_balance} kg (minimum ${p.low_stock_kg} kg).`;
+      warnMsg = formatPaperLowWarn(lowPapers[0]) ?? "";
     }
   }
 
@@ -909,15 +940,15 @@ export async function recordReelMoveAction(
 
   const { data: stock } = await supabase
     .from("v_reel_stock")
-    .select("bf, gsm, width_inch, colour, kg_balance, low_stock_kg, is_low")
+    .select(
+      "bf, gsm, width_inch, colour, reels_balance, low_stock_reels, kg_balance, low_stock_kg, is_low, is_low_kg, is_low_reels"
+    )
     .eq("paper_id", paperId)
     .single();
 
   revalidateAll();
   revalidatePath(`/stock/paper/${paperId}`);
-  const warn = stock?.is_low
-    ? `Low stock alert: ${stock.bf} BF · ${stock.gsm} GSM · ${stock.width_inch}″ ${stock.colour} is at ${stock.kg_balance} kg (minimum ${stock.low_stock_kg} kg).`
-    : undefined;
+  const warn = stock ? formatPaperLowWarn(stock) : undefined;
   return {
     ok: direction === "in" ? "Reels added to stock." : "Reel usage recorded.",
     warn,
@@ -943,13 +974,22 @@ export async function weighUnweighedReelsAction(
 
   if (error) return { error: cleanError(error, "Could not save weight.") };
 
+  const { data: stock } = await supabase
+    .from("v_reel_stock")
+    .select(
+      "bf, gsm, width_inch, colour, reels_balance, low_stock_reels, kg_balance, low_stock_kg, is_low, is_low_kg, is_low_reels"
+    )
+    .eq("paper_id", paperId)
+    .single();
+
   revalidateAll();
   revalidatePath(`/stock/paper/${paperId}`);
-  redirect(
-    `/stock/paper/${paperId}?ok=${encodeURIComponent(
-      `Recorded ${totalKg} kg for unweighed reels.`
-    )}`
-  );
+  const q = new URLSearchParams({
+    ok: `Recorded ${totalKg} kg for unweighed reels.`,
+  });
+  const warn = stock ? formatPaperLowWarn(stock) : undefined;
+  if (warn) q.set("warn", warn);
+  redirect(`/stock/paper/${paperId}?${q.toString()}`);
 }
 
 export async function updatePaperAlertAction(
@@ -958,31 +998,41 @@ export async function updatePaperAlertAction(
 ): Promise<ActionState> {
   const paperId = int(formData, "paper_id");
   const lowStockKg = num(formData, "low_stock_kg");
+  const lowStockReels = int(formData, "low_stock_reels");
 
-  if (!paperId || lowStockKg === null || lowStockKg < 0) {
-    return { error: "Enter a non-negative alert level in kg." };
+  if (
+    !paperId ||
+    lowStockKg === null ||
+    lowStockKg < 0 ||
+    lowStockReels === null ||
+    lowStockReels < 0
+  ) {
+    return { error: "Enter non-negative minimums for reels and kg." };
   }
 
   const supabase = await db();
   const { error } = await supabase
     .from("papers")
-    .update({ low_stock_kg: lowStockKg })
+    .update({ low_stock_kg: lowStockKg, low_stock_reels: lowStockReels })
     .eq("id", paperId);
 
   if (error) return { error: cleanError(error, "Could not update alert level.") };
 
   const { data: stock } = await supabase
     .from("v_reel_stock")
-    .select("kg_balance, low_stock_kg, is_low")
+    .select(
+      "bf, gsm, width_inch, colour, reels_balance, low_stock_reels, kg_balance, low_stock_kg, is_low, is_low_kg, is_low_reels"
+    )
     .eq("paper_id", paperId)
     .single();
 
   revalidateAll();
   revalidatePath(`/stock/paper/${paperId}`);
-  const warn = stock?.is_low
-    ? `Low stock alert: current balance is ${stock.kg_balance} kg (below minimum ${stock.low_stock_kg} kg).`
-    : undefined;
-  return { ok: `Minimum stock updated to ${lowStockKg} kg.`, warn };
+  const warn = stock ? formatPaperLowWarn(stock) : undefined;
+  return {
+    ok: `Minimum stock updated to ${lowStockReels} reels / ${lowStockKg} kg.`,
+    warn,
+  };
 }
 
 export async function recordLooseMoveAction(

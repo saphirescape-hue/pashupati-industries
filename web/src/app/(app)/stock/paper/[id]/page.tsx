@@ -55,11 +55,16 @@ export default async function PaperDetailPage({
 
   const moves = movesRes.data ?? [];
   const label = formatPaperLabel(stock);
+  const minParts = [
+    stock.low_stock_reels > 0 ? `${formatIn(stock.low_stock_reels)} reels` : null,
+    Number(stock.low_stock_kg) > 0 ? formatKg(stock.low_stock_kg) : null,
+  ].filter(Boolean);
+  const minSummary = minParts.length > 0 ? minParts.join(" / ") : "Disabled";
 
   return (
     <PhoneShell
       title={label}
-      subtitle={`${formatIn(stock.width_mm)} mm wide · Min ${formatKg(stock.low_stock_kg)}`}
+      subtitle={`${formatIn(stock.width_mm)} mm wide · Min ${minSummary}`}
       backHref="/stock?tab=reels"
       me={me}
     >
@@ -67,21 +72,39 @@ export default async function PaperDetailPage({
 
       {stock.is_low ? (
         <Notice tone="red">
-          Below minimum stock: <strong>{formatKg(stock.kg_balance)}</strong> available
-          vs minimum <strong>{formatKg(stock.low_stock_kg)}</strong>.
+          {stock.is_low_reels && stock.is_low_kg ? (
+            <>
+              Below minimum stock: <strong>{formatIn(stock.reels_balance)} reels</strong>{" "}
+              (min {formatIn(stock.low_stock_reels)} reels) and{" "}
+              <strong>{formatKg(stock.kg_balance)}</strong> (min{" "}
+              {formatKg(stock.low_stock_kg)}).
+            </>
+          ) : stock.is_low_reels ? (
+            <>
+              Below minimum reel count:{" "}
+              <strong>{formatIn(stock.reels_balance)} reels</strong> available vs
+              minimum <strong>{formatIn(stock.low_stock_reels)} reels</strong>.
+            </>
+          ) : (
+            <>
+              Below minimum weight: <strong>{formatKg(stock.kg_balance)}</strong>{" "}
+              available vs minimum <strong>{formatKg(stock.low_stock_kg)}</strong>.
+            </>
+          )}
         </Notice>
       ) : null}
 
       <Card className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-bold text-stone-900">Balance</p>
-          {stock.reels_unweighed > 0 ? (
-            <Chip tone="amber">{stock.reels_unweighed} reels unweighed</Chip>
-          ) : stock.is_low ? (
-            <Chip tone="red">Low stock</Chip>
-          ) : (
-            <Chip tone="green">OK</Chip>
-          )}
+          <div className="flex items-center gap-1.5">
+            {stock.is_low ? <Chip tone="red">Low stock</Chip> : null}
+            {stock.reels_unweighed > 0 ? (
+              <Chip tone="amber">{stock.reels_unweighed} reels unweighed</Chip>
+            ) : !stock.is_low ? (
+              <Chip tone="green">OK</Chip>
+            ) : null}
+          </div>
         </div>
 
         <div className="grid grid-cols-3 gap-2 rounded-xl bg-stone-50 p-2.5 text-center">
@@ -187,24 +210,38 @@ export default async function PaperDetailPage({
         </StateForm>
       </Fold>
 
-      <Fold title={`Minimum stock alert (${formatKg(stock.low_stock_kg)})`}>
+      <Fold title={`Minimum stock alert (${minSummary})`}>
         <StateForm action={updatePaperAlertAction}>
           <input type="hidden" name="paper_id" value={paperId} />
-          <Field
-            label="Notify when balance falls below (kg)"
-            hint="Set 0 to disable low-stock notifications for this spec."
-          >
-            <input
-              name="low_stock_kg"
-              type="number"
-              min={0}
-              step="1"
-              required
-              defaultValue={stock.low_stock_kg}
-              className={INPUT_CLASS}
-            />
-          </Field>
-          <Submit label="Save minimum kg" className={BTN_SECONDARY} />
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Minimum reels">
+              <input
+                name="low_stock_reels"
+                type="number"
+                min={0}
+                step="1"
+                required
+                defaultValue={stock.low_stock_reels}
+                className={INPUT_CLASS}
+              />
+            </Field>
+            <Field label="Minimum weight (kg)">
+              <input
+                name="low_stock_kg"
+                type="number"
+                min={0}
+                step="1"
+                required
+                defaultValue={stock.low_stock_kg}
+                className={INPUT_CLASS}
+              />
+            </Field>
+          </div>
+          <p className="text-[11px] text-stone-500">
+            Notifies automatically if either reels or kg drops below minimum. Set 0 to
+            disable a threshold.
+          </p>
+          <Submit label="Save minimum stock" className={BTN_SECONDARY} />
         </StateForm>
       </Fold>
 

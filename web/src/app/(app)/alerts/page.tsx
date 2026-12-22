@@ -12,7 +12,7 @@ import {
   Section,
   type Tone,
 } from "@/components/ui";
-import { formatDateTime, formatIn } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
@@ -160,15 +160,10 @@ export default async function AlertsPage({
                     <p className="mt-1 truncate text-sm font-bold text-stone-900">
                       {item.label}
                     </p>
-                    <p className="text-xs text-stone-500">
-                      Current: {formatIn(item.current_qty)} {item.unit} · Min:{" "}
-                      {formatIn(item.min_qty)} {item.unit}
-                    </p>
+                    <p className="text-xs text-stone-500">{item.detail}</p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <Chip tone="red">
-                      −{formatIn(item.shortfall)} {item.unit}
-                    </Chip>
+                    <Chip tone="red">{item.shortfall_label}</Chip>
                   </div>
                 </Card>
               </Link>

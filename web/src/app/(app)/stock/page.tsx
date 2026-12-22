@@ -181,7 +181,7 @@ export default async function StockPage({
                   />
                 </Field>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <Field label="Colour">
                   <input
                     name="colour"
@@ -190,7 +190,16 @@ export default async function StockPage({
                     className={INPUT_CLASS}
                   />
                 </Field>
-                <Field label="Minimum stock (kg)">
+                <Field label="Min reels">
+                  <input
+                    name="low_stock_reels"
+                    type="number"
+                    min={0}
+                    defaultValue={3}
+                    className={INPUT_CLASS}
+                  />
+                </Field>
+                <Field label="Min kg">
                   <input
                     name="low_stock_kg"
                     type="number"
@@ -262,17 +271,32 @@ export default async function StockPage({
                         {formatPaperLabel(r)}
                       </p>
                       <p className="text-xs text-stone-500">
-                        {formatIn(r.reels_balance)} reels · {formatKg(r.kg_balance)} · Min{" "}
-                        {formatKg(r.low_stock_kg)}
+                        {formatIn(r.reels_balance)} reels · {formatKg(r.kg_balance)}
+                        {r.low_stock_reels > 0 || Number(r.low_stock_kg) > 0
+                          ? ` · Min ${
+                              r.low_stock_reels > 0
+                                ? `${formatIn(r.low_stock_reels)} reels`
+                                : ""
+                            }${
+                              r.low_stock_reels > 0 && Number(r.low_stock_kg) > 0
+                                ? " / "
+                                : ""
+                            }${
+                              Number(r.low_stock_kg) > 0
+                                ? formatKg(r.low_stock_kg)
+                                : ""
+                            }`
+                          : ""}
                       </p>
                     </div>
-                    {r.reels_unweighed > 0 ? (
-                      <Chip tone="amber">{r.reels_unweighed} unweighed</Chip>
-                    ) : r.is_low ? (
-                      <Chip tone="red">Low</Chip>
-                    ) : (
-                      <Chip tone="green">OK</Chip>
-                    )}
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      {r.is_low ? <Chip tone="red">Low</Chip> : null}
+                      {r.reels_unweighed > 0 ? (
+                        <Chip tone="amber">{r.reels_unweighed} unweighed</Chip>
+                      ) : !r.is_low ? (
+                        <Chip tone="green">OK</Chip>
+                      ) : null}
+                    </div>
                   </Card>
                 </Link>
               ))}

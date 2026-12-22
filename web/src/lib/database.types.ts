@@ -132,6 +132,7 @@ export interface Database {
           width_mm: number;
           colour: string;
           low_stock_kg: number;
+          low_stock_reels: number;
           active: boolean;
           created_at: string;
         };
@@ -141,6 +142,7 @@ export interface Database {
           width_inch: number;
           colour?: string;
           low_stock_kg?: number;
+          low_stock_reels?: number;
           active?: boolean;
         };
         Update: {
@@ -149,6 +151,7 @@ export interface Database {
           width_inch?: number;
           colour?: string;
           low_stock_kg?: number;
+          low_stock_reels?: number;
           active?: boolean;
         };
         Relationships: [];
@@ -628,6 +631,7 @@ export interface Database {
           width_mm: number;
           colour: string;
           low_stock_kg: number;
+          low_stock_reels: number;
           active: boolean;
           reels_in: number;
           reels_used: number;
@@ -637,6 +641,8 @@ export interface Database {
           kg_balance: number;
           reels_unweighed: number;
           is_low: boolean;
+          is_low_kg: boolean;
+          is_low_reels: boolean;
         };
         Relationships: [];
       };
@@ -681,6 +687,8 @@ export interface Database {
           shortfall: number;
           unit: string;
           href: string;
+          detail: string;
+          shortfall_label: string;
         };
         Relationships: [];
       };
