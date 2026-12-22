@@ -18,15 +18,23 @@ import {
 import { ROLE_LABELS } from "@/lib/format";
 import { requireMe } from "@/lib/supabase/me";
 
-const LINKS = [
-  { href: "/alerts", title: "Alerts & Deadlines", desc: "Low stock & overdue / upcoming supplier payables" },
-  { href: "/items", title: "Box Items & Recipes", desc: "Cartons, ply, rates, paper BOM & min stock" },
-  { href: "/purchase", title: "Supplier Purchase Orders", desc: "POs, approvals, GRN, invoices, payables" },
+const OWNER_LINKS = [
+  { href: "/alerts", title: "Low-Stock Alerts", desc: "RM reels, FG boxes & loose stock below minimum" },
+  { href: "/items", title: "Box Items & Recipes", desc: "Cartons, ply, rates, RM paper BOM & min stock" },
+  { href: "/purchase", title: "Supplier Purchase Orders", desc: "Supplier POs, approvals, GRN & order invoices" },
   { href: "/tickets", title: "Supplier Issue Tickets", desc: "Receipt defects, short deliveries, rate issues" },
   { href: "/suppliers", title: "Suppliers", desc: "Paper mills and loose material vendors" },
   { href: "/customers", title: "Customers & Units", desc: "Alkem, Zydus, plants and sections" },
   { href: "/machines", title: "Machines & Counters", desc: "7 stage machines and pieces-per-count" },
   { href: "/staff", title: "Staff & Roles", desc: "Owner, Office, Store, Shop Floor permissions" },
+];
+
+const STAFF_LINKS = [
+  { href: "/alerts", title: "Low-Stock Alerts", desc: "RM reels, FG boxes & loose stock below minimum" },
+  { href: "/items", title: "Box Items & Recipes", desc: "Item codes, descriptions, FG stock & RM recipes" },
+  { href: "/purchase", title: "Incoming Material (GRN)", desc: "Check & receive arriving raw materials" },
+  { href: "/tickets", title: "Material Issue Tickets", desc: "Receipt defects & short deliveries" },
+  { href: "/machines", title: "Machines & Counters", desc: "7 stage machines and active runs" },
 ];
 
 export default async function MorePage({
@@ -37,9 +45,14 @@ export default async function MorePage({
   const me = await requireMe();
   const sp = await searchParams;
   const isOwner = me.role === "owner";
+  const links = isOwner ? OWNER_LINKS : STAFF_LINKS;
 
   return (
-    <PhoneShell title="More" subtitle="Masters, purchasing & account" me={me}>
+    <PhoneShell
+      title="More"
+      subtitle={isOwner ? "Masters, purchasing & account" : "Items, receiving & account"}
+      me={me}
+    >
       <Flash error={sp.error} ok={sp.ok} />
 
       <Card className="flex items-center justify-between gap-2">
@@ -52,7 +65,7 @@ export default async function MorePage({
 
       <Section title="Modules & Masters">
         <div className="space-y-2">
-          {LINKS.map((item) => (
+          {links.map((item) => (
             <Link key={item.href} href={item.href} className="block">
               <Card className="flex items-center justify-between gap-2 hover:border-teal-300">
                 <div>

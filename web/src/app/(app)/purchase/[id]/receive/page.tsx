@@ -25,11 +25,12 @@ export default async function ReceiveGoodsPage({
   if (!po) notFound();
 
   const lines = linesRes.data ?? [];
+  const isOwner = me.role === "owner";
 
   return (
     <PhoneShell
-      title={`Receive ${docPo(po.id)}`}
-      subtitle={po.supplier_name}
+      title={isOwner ? `Receive ${docPo(po.id)}` : "Receive Material"}
+      subtitle={isOwner ? po.supplier_name : "Goods Receipt Note (GRN)"}
       backHref={`/purchase/${po.id}`}
       me={me}
     >

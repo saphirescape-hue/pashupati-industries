@@ -7,6 +7,7 @@ import {
   updateLooseMinStockAction,
 } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
+import { HelpTag } from "@/components/HelpTag";
 import { PhoneShell } from "@/components/Shell";
 import {
   BTN_PRIMARY,
@@ -18,6 +19,7 @@ import {
   Flash,
   Fold,
   INPUT_CLASS,
+  Section,
 } from "@/components/ui";
 import {
   formatIn,
@@ -121,14 +123,18 @@ export default async function StockPage({
   );
 
   return (
-    <PhoneShell title="Stock Ledger" subtitle="Reels · Finished · Loose" me={me}>
+    <PhoneShell
+      title="Stock Ledger"
+      subtitle="RM (Reels & Loose) · FG (Boxes)"
+      me={me}
+    >
       <Flash error={sp.error} warn={sp.warn} ok={sp.ok} />
 
       <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[var(--border)] bg-white p-1">
         {[
-          { key: "reels", label: `Reels (${reelsCount})` },
-          { key: "finished", label: `Finished (${fgCount})` },
-          { key: "loose", label: `Loose (${looseCount})` },
+          { key: "reels", label: `RM Reels (${reelsCount})` },
+          { key: "finished", label: `FG Boxes (${fgCount})` },
+          { key: "loose", label: `RM Loose (${looseCount})` },
         ].map((t) => (
           <Link
             key={t.key}
@@ -146,7 +152,22 @@ export default async function StockPage({
 
       {tab === "reels" ? (
         <div className="space-y-3">
-          <Fold title="+ Add paper spec">
+          <Section
+            title={
+              <>
+                <HelpTag term="RM" />
+                <span>— Raw Material (Paper Reels)</span>
+              </>
+            }
+            action={
+              <span className="flex items-center gap-1.5 text-[11px] font-medium text-stone-500">
+                <HelpTag term="BF" />
+                <HelpTag term="GSM" />
+                <HelpTag term="MIN" label="Min" />
+              </span>
+            }
+          >
+            <Fold title="+ Add paper spec">
             <StateForm action={addPaperAction}>
               <div className="grid grid-cols-3 gap-2">
                 <Field label="BF">
@@ -212,6 +233,7 @@ export default async function StockPage({
               <Submit label="Add paper spec" className={BTN_PRIMARY} />
             </StateForm>
           </Fold>
+          </Section>
 
           <form method="get" action="/stock" className="flex gap-2">
             <input type="hidden" name="tab" value="reels" />
@@ -307,6 +329,21 @@ export default async function StockPage({
 
       {tab === "finished" ? (
         <div className="space-y-2.5">
+          <Section
+            title={
+              <>
+                <HelpTag term="FG" />
+                <span>— Finished Goods (Ready Boxes)</span>
+              </>
+            }
+            action={
+              <span className="flex items-center gap-1.5 text-[11px] font-medium text-stone-500">
+                <HelpTag term="BDL" label="Bundle" />
+                <HelpTag term="MIN" label="Min" />
+              </span>
+            }
+          >
+            <div className="space-y-2.5">
           {fgItems.length > 0 ? (
             <div className="flex gap-2">
               {[
@@ -371,12 +408,27 @@ export default async function StockPage({
               </Link>
             ))
           )}
+            </div>
+          </Section>
         </div>
       ) : null}
 
       {tab === "loose" ? (
         <div className="space-y-3">
-          <Fold title="+ Add loose material">
+          <Section
+            title={
+              <>
+                <HelpTag term="RM" />
+                <span>— Raw Material (Loose Stock)</span>
+              </>
+            }
+            action={
+              <span className="flex items-center gap-1.5 text-[11px] font-medium text-stone-500">
+                <HelpTag term="MIN" label="Min" />
+              </span>
+            }
+          >
+            <Fold title="+ Add loose material">
             <StateForm action={addLooseMaterialAction}>
               <Field label="Material name">
                 <input
@@ -416,6 +468,7 @@ export default async function StockPage({
               <Submit label="Add loose material" className={BTN_PRIMARY} />
             </StateForm>
           </Fold>
+          </Section>
 
           {looseItems.length > 0 ? (
             <div className="flex gap-2">

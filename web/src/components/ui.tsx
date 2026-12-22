@@ -53,14 +53,14 @@ export function Section({
   action,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   action?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between px-0.5">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <h2 className="flex flex-wrap items-center gap-1 text-xs font-semibold uppercase tracking-wider text-stone-500">
           {title}
         </h2>
         {action}
@@ -76,7 +76,7 @@ export function Field({
   htmlFor,
   children,
 }: {
-  label: string;
+  label: ReactNode;
   hint?: string;
   htmlFor?: string;
   children: ReactNode;

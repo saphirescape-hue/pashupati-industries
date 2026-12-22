@@ -11,6 +11,7 @@ import type {
   UserRole,
 } from "@/lib/format";
 import { formatDate, formatRupee } from "@/lib/format";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 const DEMO_PASS = "pashupati123";
@@ -1308,6 +1309,10 @@ export async function addSupplierInvoiceAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const me = await getMe();
+  if (me?.role !== "owner") {
+    return { error: "Only the owner can manage supplier invoices and payables." };
+  }
   const poId = int(formData, "po_id");
   const invoiceNo = str(formData, "invoice_no");
   const invoiceDate = str(formData, "invoice_date");
@@ -1393,6 +1398,10 @@ export async function recordInvoicePaymentAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const me = await getMe();
+  if (me?.role !== "owner") {
+    return { error: "Only the owner can update invoice payments and deadlines." };
+  }
   const poId = int(formData, "po_id");
   const invoiceId = int(formData, "invoice_id");
   const paidAmount = num(formData, "paid_amount");

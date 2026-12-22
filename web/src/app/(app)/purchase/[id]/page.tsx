@@ -11,6 +11,7 @@ import {
   updatePoLineAction,
 } from "@/app/actions";
 import { CopyButton, StateForm, Submit } from "@/components/client";
+import { HelpTag } from "@/components/HelpTag";
 import { PhoneShell } from "@/components/Shell";
 import {
   BTN_DANGER,
@@ -104,6 +105,15 @@ export default async function PurchaseDetailPage({
 
   const isDraft = po.status === "draft";
   const isOwner = me.role === "owner";
+  const urgentInvoices = isOwner
+    ? invoices.filter((inv) => {
+        const payable = Number(inv.amount) - Number(inv.paid_amount);
+        return payable > 0 && daysUntilIsoDate(inv.due_date) <= 3;
+      })
+    : [];
+  const hasOverdueInvoice = urgentInvoices.some(
+    (inv) => daysUntilIsoDate(inv.due_date) < 0
+  );
 
   const emailSubject = `Purchase Order ${docPo(po.id)} - Pashupati Industries`;
   const emailBody = [
@@ -129,62 +139,90 @@ export default async function PurchaseDetailPage({
 
   return (
     <PhoneShell
-      title={docPo(po.id)}
-      subtitle={po.supplier_name}
+      title={isOwner ? docPo(po.id) : "Incoming Material"}
+      subtitle={isOwner ? po.supplier_name : "Items & goods receipt (GRN)"}
       backHref="/purchase"
       me={me}
     >
       <Flash error={sp.error} warn={sp.warn} ok={sp.ok} />
 
+      {isOwner && urgentInvoices.length > 0 ? (
+        <Notice tone={hasOverdueInvoice ? "red" : "amber"}>
+          <strong>Payment deadline alert:</strong>{" "}
+          {urgentInvoices
+            .map((inv) => {
+              const days = daysUntilIsoDate(inv.due_date);
+              const payable = Number(inv.amount) - Number(inv.paid_amount);
+              const status =
+                days < 0
+                  ? `${Math.abs(days)}d overdue`
+                  : days === 0
+                  ? "due today"
+                  : `${days}d left`;
+              return `${inv.invoice_no} (${formatRupee(payable)} — ${status})`;
+            })
+            .join(" · ")}
+        </Notice>
+      ) : null}
+
       <Card className="space-y-2.5">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-sm font-bold text-stone-900">{po.supplier_name}</p>
-            <p className="text-xs text-stone-500">
-              {po.supplier_email || "No email"} · {po.supplier_phone || "No phone"}
-            </p>
-            {po.job_card_id ? (
-              <Link
-                href={`/jobs/${po.job_card_id}`}
-                className="text-xs font-semibold text-teal-700 underline"
-              >
-                Linked to {docJob(po.job_card_id)}
-              </Link>
-            ) : null}
+            {isOwner ? (
+              <>
+                <p className="text-sm font-bold text-stone-900">{po.supplier_name}</p>
+                <p className="text-xs text-stone-500">
+                  {po.supplier_email || "No email"} · {po.supplier_phone || "No phone"}
+                </p>
+                {po.job_card_id ? (
+                  <Link
+                    href={`/jobs/${po.job_card_id}`}
+                    className="text-xs font-semibold text-teal-700 underline"
+                  >
+                    Linked to {docJob(po.job_card_id)}
+                  </Link>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-bold text-stone-900">
+                  Incoming <HelpTag term="RM" /> Delivery
+                </p>
+                <p className="text-xs text-stone-500">
+                  {lines.length} material line(s) · {formatDate(po.created_at)}
+                </p>
+              </>
+            )}
           </div>
           <Chip tone={PO_TONE[po.status]}>{PO_STATUS_LABELS[po.status]}</Chip>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 rounded-xl bg-stone-50 p-2 text-center">
-          <div>
-            <p className="text-[10px] text-stone-500">Order value</p>
-            <p className="text-xs font-bold">{formatRupee(po.order_value)}</p>
+        {isOwner ? (
+          <div className="grid grid-cols-3 gap-2 rounded-xl bg-stone-50 p-2 text-center">
+            <div>
+              <p className="text-[10px] text-stone-500">Order value</p>
+              <p className="text-xs font-bold">{formatRupee(po.order_value)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-stone-500">Invoiced</p>
+              <p className="text-xs font-bold">{formatRupee(po.invoiced_amount)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-stone-500">Payable</p>
+              <p className="text-xs font-bold text-teal-800">
+                {formatRupee(po.payable_amount)}
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-[10px] text-stone-500">Invoiced</p>
-            <p className="text-xs font-bold">{formatRupee(po.invoiced_amount)}</p>
-          </div>
-          <div>
-            <p className="text-[10px] text-stone-500">Payable</p>
-            <p className="text-xs font-bold text-teal-800">
-              {formatRupee(po.payable_amount)}
-            </p>
-          </div>
-        </div>
+        ) : null}
 
-        {isDraft ? (
+        {isOwner && isDraft ? (
           <div className="space-y-2 pt-1">
-            {!isOwner ? (
-              <Notice tone="amber">
-                Only the <strong>Owner</strong> can approve a supplier PO. Use the
-                role switcher at the top to switch to Owner.
-              </Notice>
-            ) : null}
             <form action={approveSupplierPoAction}>
               <input type="hidden" name="po_id" value={po.id} />
               <Submit
                 label="Approve PO (Owner)"
-                disabled={!isOwner || lines.length === 0}
+                disabled={lines.length === 0}
                 className={BTN_PRIMARY}
               />
             </form>
@@ -199,7 +237,7 @@ export default async function PurchaseDetailPage({
           </div>
         ) : null}
 
-        {po.status === "approved" ? (
+        {isOwner && po.status === "approved" ? (
           <div className="space-y-2.5 pt-1">
             <div className="rounded-xl border border-stone-200 bg-stone-50 p-2.5 space-y-2">
               <p className="text-xs font-semibold text-stone-700">
@@ -239,7 +277,21 @@ export default async function PurchaseDetailPage({
         ) : null}
       </Card>
 
-      <Section title={`PO lines (${lines.length})`}>
+      <Section
+        title={
+          isOwner ? (
+            <>
+              <HelpTag term="PP" label="PO" />
+              <span>lines ({lines.length})</span>
+            </>
+          ) : (
+            <>
+              <HelpTag term="RM" />
+              <span>— Material items ({lines.length})</span>
+            </>
+          )
+        }
+      >
         {lines.length === 0 ? (
           <Card>
             <p className="text-xs text-stone-500">No lines added yet.</p>
@@ -255,8 +307,10 @@ export default async function PurchaseDetailPage({
                     </p>
                     <p className="text-xs text-stone-500">
                       Ordered {formatIn(l.qty)} {l.unit}
-                      {l.reels ? ` (${l.reels} reels)` : ""} @{" "}
-                      {formatRupee(l.rate)} = {formatRupee(l.line_value)}
+                      {l.reels ? ` (${l.reels} reels)` : ""}
+                      {isOwner
+                        ? ` @ ${formatRupee(l.rate)} = ${formatRupee(l.line_value)}`
+                        : ""}
                     </p>
                     <p className="text-xs text-teal-800 font-medium">
                       Accepted: {formatIn(l.received_qty)} {l.unit}
@@ -264,7 +318,7 @@ export default async function PurchaseDetailPage({
                   </div>
                 </div>
 
-                {isDraft ? (
+                {isOwner && isDraft ? (
                   <div className="space-y-2 border-t border-stone-100 pt-2">
                     <StateForm action={updatePoLineAction}>
                       <input type="hidden" name="po_id" value={po.id} />
@@ -326,7 +380,7 @@ export default async function PurchaseDetailPage({
           </div>
         )}
 
-        {isDraft ? (
+        {isOwner && isDraft ? (
           <div className="space-y-2">
             <Fold title="+ Add paper line" defaultOpen={lines.length === 0}>
               <StateForm action={addPoLineAction}>
@@ -419,7 +473,8 @@ export default async function PurchaseDetailPage({
         ) : null}
       </Section>
 
-      <Section title={`Supplier invoices (${invoices.length})`}>
+      {isOwner ? (
+      <Section title={`Supplier invoices & payables (${invoices.length})`}>
         <Fold title="+ Add supplier invoice">
           <StateForm action={addSupplierInvoiceAction}>
             <input type="hidden" name="po_id" value={po.id} />
@@ -578,10 +633,17 @@ export default async function PurchaseDetailPage({
           );
         })}
       </Section>
+      ) : null}
 
       {grns.length > 0 ? (
         <Section
-          title={`Goods receipts (${grns.length})`}
+          title={
+            <>
+              <span>Goods receipts (</span>
+              <HelpTag term="GRN" />
+              <span>· {grns.length})</span>
+            </>
+          }
           action={
             po.open_tickets > 0 ? (
               <Link href="/tickets" className="text-xs font-semibold text-rose-700">

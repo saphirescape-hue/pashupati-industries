@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { addItemAction } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
+import { HelpTag } from "@/components/HelpTag";
 import { PhoneShell } from "@/components/Shell";
 import {
   BTN_PRIMARY,
@@ -30,6 +31,7 @@ export default async function ItemsPage({
     supabase.from("v_fg_stock").select("*").order("code"),
   ]);
   if (!me) redirect("/login");
+  const isOwner = me.role === "owner";
   const items = itemsRes.data;
 
   const filtered = (items ?? []).filter((it) => {
@@ -81,18 +83,22 @@ export default async function ItemsPage({
               <input name="height_mm" type="number" step="0.1" min="1" className={INPUT_CLASS} />
             </Field>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <Field label="Rate (₹/pc)">
-              <input
-                name="rate"
-                type="number"
-                step="0.01"
-                min="0"
-                required
-                defaultValue={0}
-                className={INPUT_CLASS}
-              />
-            </Field>
+          <div className={isOwner ? "grid grid-cols-3 gap-2" : "grid grid-cols-2 gap-2"}>
+            {isOwner ? (
+              <Field label="Rate (₹/pc)">
+                <input
+                  name="rate"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  required
+                  defaultValue={0}
+                  className={INPUT_CLASS}
+                />
+              </Field>
+            ) : (
+              <input type="hidden" name="rate" value={0} />
+            )}
             <Field label="Bundle">
               <input
                 name="bundle_size"
@@ -146,14 +152,18 @@ export default async function ItemsPage({
                   <p className="text-sm font-bold text-stone-900">
                     {it.code} · {it.ply} ply
                   </p>
-                  <p className="truncate text-xs text-stone-500">
-                    {it.description || "No description"} · {formatRupee(it.rate)}/pc ·
-                    Bundle {formatIn(it.bundle_size)}
+                  <p className="truncate text-xs text-stone-600">
+                    {it.description || "No description"}
+                  </p>
+                  <p className="truncate text-[11px] text-stone-500">
+                    {isOwner ? `${formatRupee(it.rate)}/pc · ` : ""}
+                    <HelpTag term="BDL" label="Bundle" /> {formatIn(it.bundle_size)}
                   </p>
                 </div>
                 <div className="text-right">
                   <Chip tone={it.is_low ? "red" : it.fg_pcs > 0 ? "teal" : "neutral"}>
-                    {formatIn(it.fg_pcs)} FG{it.is_low ? " · Low" : ""}
+                    {formatIn(it.fg_pcs)} <HelpTag term="FG" />
+                    {it.is_low ? " · Low" : ""}
                   </Chip>
                 </div>
               </Card>

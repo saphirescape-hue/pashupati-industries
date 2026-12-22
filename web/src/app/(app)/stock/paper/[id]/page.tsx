@@ -5,6 +5,7 @@ import {
   weighUnweighedReelsAction,
 } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
+import { HelpTag } from "@/components/HelpTag";
 import { PhoneShell } from "@/components/Shell";
 import {
   BTN_PRIMARY,
@@ -49,6 +50,7 @@ export default async function PaperDetailPage({
       .order("id", { ascending: false }),
   ]);
   if (!me) redirect("/login");
+  const isOwner = me.role === "owner";
 
   const stock = stockRes.data;
   if (!stock) notFound();
@@ -64,7 +66,7 @@ export default async function PaperDetailPage({
   return (
     <PhoneShell
       title={label}
-      subtitle={`${formatIn(stock.width_mm)} mm wide · Min ${minSummary}`}
+      subtitle={`RM · ${formatIn(stock.width_mm)} mm wide · Min ${minSummary}`}
       backHref="/stock?tab=reels"
       me={me}
     >
@@ -96,7 +98,12 @@ export default async function PaperDetailPage({
 
       <Card className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-bold text-stone-900">Balance</p>
+          <p className="flex items-center gap-1.5 text-sm font-bold text-stone-900">
+            <HelpTag term="RM" />
+            <span>Balance</span>
+            <HelpTag term="BF" className="text-[11px] font-medium text-stone-500" />
+            <HelpTag term="GSM" className="text-[11px] font-medium text-stone-500" />
+          </p>
           <div className="flex items-center gap-1.5">
             {stock.is_low ? <Chip tone="red">Low stock</Chip> : null}
             {stock.reels_unweighed > 0 ? (
@@ -262,7 +269,13 @@ export default async function PaperDetailPage({
                   </p>
                   <p className="truncate text-[11px] text-stone-500">
                     {formatDate(m.move_date)}
-                    {m.remarks ? ` · ${m.remarks}` : ""}
+                    {m.remarks
+                      ? ` · ${
+                          isOwner
+                            ? m.remarks
+                            : m.remarks.replace(/GRN for PP-\d+/gi, "GRN receipt")
+                        }`
+                      : ""}
                   </p>
                 </div>
                 <Chip tone={m.direction === "in" ? "green" : "amber"}>

@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
+import { HelpTag } from "@/components/HelpTag";
 import { PhoneShell } from "@/components/Shell";
-import { Card, Chip, Empty, Flash, Notice, Section, type Tone } from "@/components/ui";
+import { Card, Chip, Empty, Flash, Section, type Tone } from "@/components/ui";
 import {
   docJob,
-  docPo,
-  formatDate,
-  formatDeadlineBadge,
   formatIn,
-  formatRupee,
   STAGE_LABELS,
   type ProductionStage,
 } from "@/lib/format";
@@ -32,22 +30,6 @@ type TodaySummary = {
   unweighed_papers: number;
   open_tickets: number;
   draft_pos: number;
-  total_payable: number;
-  overdue_payables: number;
-  due_soon_payables: number;
-  alert_payables: number;
-  next_payable_days: number | null;
-  payables: Array<{
-    invoice_id: number;
-    po_id: number;
-    supplier_name: string;
-    invoice_no: string;
-    due_date: string;
-    payable_amount: number;
-    days_left: number;
-    urgency: "overdue" | "due_today" | "due_soon" | "ok";
-    is_alert: boolean;
-  }>;
   running_machines: Array<{
     machine_id: number;
     name: string;
@@ -57,6 +39,15 @@ type TodaySummary = {
     job_qty: number;
     open_counter_start: number | null;
   }>;
+};
+
+type SummaryTile = {
+  key: string;
+  label: ReactNode;
+  value: string;
+  sub: ReactNode;
+  href: string;
+  tone: Tone;
 };
 
 export default async function TodayPage({
@@ -71,6 +62,7 @@ export default async function TodayPage({
   ]);
 
   if (!me) redirect("/login");
+  const isOwner = me.role === "owner";
 
   const s = (summaryRes.data ?? {
     open_lines: 0,
@@ -89,83 +81,72 @@ export default async function TodayPage({
     unweighed_papers: 0,
     open_tickets: 0,
     draft_pos: 0,
-    total_payable: 0,
-    overdue_payables: 0,
-    due_soon_payables: 0,
-    alert_payables: 0,
-    next_payable_days: null,
-    payables: [],
     running_machines: [],
   }) as unknown as TodaySummary;
 
   const runningMachines = s.running_machines ?? [];
-  const payables = s.payables ?? [];
-  const overduePayables = s.overdue_payables ?? 0;
-  const dueSoonPayables = s.due_soon_payables ?? 0;
-  const alertPayables = s.alert_payables ?? 0;
 
-  const payableSub =
-    overduePayables > 0 && dueSoonPayables > 0
-      ? `${overduePayables} overdue · ${dueSoonPayables} due soon`
-      : overduePayables > 0
-      ? `${overduePayables} overdue payment${overduePayables === 1 ? "" : "s"}`
-      : dueSoonPayables > 0
-      ? `${dueSoonPayables} due within 3 days`
-      : s.next_payable_days !== null && s.next_payable_days !== undefined
-      ? `Next due in ${s.next_payable_days}d`
-      : "Invoiced minus paid";
-
-  const payableTone: Tone =
-    overduePayables > 0
-      ? "red"
-      : dueSoonPayables > 0
-      ? "amber"
-      : Number(s.total_payable) > 0
-      ? "blue"
-      : "neutral";
-
-  const tiles = [
+  const tiles: SummaryTile[] = [
     {
-      label: "PO lines pending",
+      key: "open_lines",
+      label: isOwner ? (
+        <span className="inline-flex flex-wrap items-center gap-1">
+          <HelpTag term="PO" /> lines pending
+        </span>
+      ) : (
+        "Items to dispatch"
+      ),
       value: formatIn(s.open_lines),
-      sub: `${formatIn(s.pending_pieces)} pcs to dispatch`,
+      sub: `${formatIn(s.pending_pieces)} pcs pending`,
       href: "/orders",
       tone: s.open_lines > 0 ? "teal" : "neutral",
     },
     {
+      key: "ready",
       label: "Ready to dispatch",
       value: formatIn(s.ready_lines),
-      sub: `${formatIn(s.ready_pieces)} pcs in FG stock`,
+      sub: (
+        <span className="inline-flex flex-wrap items-center gap-1">
+          {formatIn(s.ready_pieces)} pcs in <HelpTag term="FG" />
+        </span>
+      ),
       href: "/orders?filter=ready",
       tone: s.ready_lines > 0 ? "green" : "neutral",
     },
     {
-      label: "Need a job card",
+      key: "need_jc",
+      label: (
+        <span className="inline-flex flex-wrap items-center gap-1">
+          Need <HelpTag term="JC" />
+        </span>
+      ),
       value: formatIn(s.need_jc_lines),
       sub: `${formatIn(s.need_jc_pieces)} pcs short`,
       href: "/orders?filter=need_jc",
       tone: s.need_jc_lines > 0 ? "amber" : "neutral",
     },
     {
+      key: "running",
       label: "Jobs running",
       value: formatIn(s.running_jobs),
       sub:
         s.waiting_jobs > 0
-          ? `${formatIn(s.waiting_jobs)} waiting for material`
-          : "None waiting for paper",
+          ? `${formatIn(s.waiting_jobs)} waiting for RM`
+          : "None waiting for RM",
       href: "/jobs",
       tone: s.waiting_jobs > 0 ? "amber" : s.running_jobs > 0 ? "teal" : "neutral",
     },
     {
+      key: "low_stock",
       label: "Low stock alerts",
       value: formatIn(s.low_total ?? s.low_papers),
       sub:
         (s.low_total ?? s.low_papers) > 0
-          ? `${formatIn(s.low_papers)} reels · ${formatIn(s.low_fg ?? 0)} FG · ${formatIn(
+          ? `${formatIn(s.low_papers)} RM · ${formatIn(s.low_fg ?? 0)} FG · ${formatIn(
               s.low_loose ?? 0
             )} loose`
           : s.unweighed_papers > 0
-          ? `${formatIn(s.unweighed_papers)} specs unweighed`
+          ? `${formatIn(s.unweighed_papers)} RM specs unweighed`
           : "All stock above min",
       href:
         (s.low_total ?? s.low_papers) > 0
@@ -181,27 +162,29 @@ export default async function TodayPage({
           : "green",
     },
     {
+      key: "tickets",
       label: "Open tickets",
       value: formatIn(s.open_tickets),
-      sub: s.open_tickets > 0 ? "Supplier issues open" : "All clear",
+      sub: s.open_tickets > 0 ? "Receipt issues open" : "All clear",
       href: "/tickets",
       tone: s.open_tickets > 0 ? "red" : "neutral",
     },
-    {
-      label: "Supplier POs to approve",
+  ];
+
+  if (isOwner) {
+    tiles.push({
+      key: "draft_pos",
+      label: (
+        <span className="inline-flex flex-wrap items-center gap-1">
+          Supplier <HelpTag term="PP" label="POs" /> to approve
+        </span>
+      ),
       value: formatIn(s.draft_pos),
       sub: s.draft_pos > 0 ? "Needs Owner approval" : "None pending",
       href: s.draft_pos > 0 ? "/purchase?filter=draft" : "/purchase",
       tone: s.draft_pos > 0 ? "amber" : "neutral",
-    },
-    {
-      label: "Payable",
-      value: formatRupee(s.total_payable),
-      sub: payableSub,
-      href: "/purchase",
-      tone: payableTone,
-    },
-  ] as const;
+    });
+  }
 
   const TILE_BORDER: Record<Tone, string> = {
     neutral: "border-[var(--border)]",
@@ -225,31 +208,11 @@ export default async function TodayPage({
     <PhoneShell title="Today" subtitle="Pashupati Industries" me={me}>
       <Flash error={sp.error} ok={sp.ok} />
 
-      {alertPayables > 0 ? (
-        <Notice tone={overduePayables > 0 ? "red" : "amber"}>
-          <div className="flex items-center justify-between gap-2">
-            <span>
-              <strong>
-                {overduePayables > 0
-                  ? `${overduePayables} payable${overduePayables === 1 ? "" : "s"} overdue`
-                  : `${dueSoonPayables} payable${dueSoonPayables === 1 ? "" : "s"} due soon`}
-              </strong>
-              {overduePayables > 0 && dueSoonPayables > 0
-                ? ` · ${dueSoonPayables} due within 3 days`
-                : " — payment deadline alert"}
-            </span>
-            <Link href="/alerts" className="shrink-0 font-bold underline">
-              Alerts →
-            </Link>
-          </div>
-        </Notice>
-      ) : null}
-
       <Section title="Operations summary">
         <div className="grid grid-cols-2 gap-2.5">
           {tiles.map((t) => (
             <Link
-              key={t.label}
+              key={t.key}
               href={t.href}
               className={`flex min-h-[92px] flex-col justify-between rounded-2xl border ${TILE_BORDER[t.tone]} bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition active:scale-[0.99] hover:border-teal-400`}
             >
@@ -270,51 +233,6 @@ export default async function TodayPage({
           ))}
         </div>
       </Section>
-
-      {payables.length > 0 ? (
-        <Section
-          title={`Payables & deadlines (${payables.length})`}
-          action={
-            <Link href="/purchase" className="text-xs font-semibold text-teal-700">
-              All POs →
-            </Link>
-          }
-        >
-          <div className="space-y-2">
-            {payables.map((p) => {
-              const badge = formatDeadlineBadge(p.days_left);
-              const cardBorder =
-                p.days_left <= 0
-                  ? "border-rose-300 bg-rose-50/30"
-                  : p.days_left <= 3
-                  ? "border-amber-300 bg-amber-50/30"
-                  : "";
-              return (
-                <Link key={p.invoice_id} href={`/purchase/${p.po_id}`} className="block">
-                  <Card
-                    className={`flex items-center justify-between gap-2 hover:border-teal-300 ${cardBorder}`}
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-stone-900">
-                        {p.supplier_name}
-                      </p>
-                      <p className="truncate text-xs text-stone-600">
-                        {p.invoice_no} · {docPo(p.po_id)} · Due {formatDate(p.due_date)}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span className="text-sm font-bold text-stone-900">
-                        {formatRupee(p.payable_amount)}
-                      </span>
-                      <Chip tone={badge.tone}>{badge.label}</Chip>
-                    </div>
-                  </Card>
-                </Link>
-              );
-            })}
-          </div>
-        </Section>
-      ) : null}
 
       <Section
         title="On the machines now"
@@ -341,14 +259,15 @@ export default async function TodayPage({
               >
                 <Card className="flex items-center justify-between gap-3 hover:border-teal-300">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold text-stone-900">
-                        {docJob(m.current_job_card_id)}
+                        {m.current_item_code}
                       </span>
                       <Chip tone="teal">{STAGE_LABELS[m.stage]}</Chip>
                     </div>
                     <p className="mt-1 truncate text-xs text-stone-600">
-                      {m.current_item_code} · Target {formatIn(m.job_qty)} pcs
+                      <HelpTag term="JC" label={docJob(m.current_job_card_id)} /> · Target{" "}
+                      {formatIn(m.job_qty)} pcs
                     </p>
                     <p className="mt-0.5 text-[11px] text-stone-500">
                       {m.name}

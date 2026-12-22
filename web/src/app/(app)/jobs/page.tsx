@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createStockJobAction } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
+import { HelpTag } from "@/components/HelpTag";
 import { PhoneShell } from "@/components/Shell";
 import {
   BTN_PRIMARY,
@@ -50,6 +51,7 @@ export default async function JobsPage({
       .order("code"),
   ]);
   if (!me) redirect("/login");
+  const isOwner = me.role === "owner";
   const filter = sp.filter || "active";
 
   const allJobs = jobsRes.data ?? [];
@@ -136,7 +138,7 @@ export default async function JobsPage({
       {filtered.length === 0 ? (
         <Empty
           title="No job cards in this view"
-          hint="Create a job card from any open customer PO line or make one for stock above."
+          hint="Create a job card from any open order item or make one for stock above."
           actionHref="/orders"
           actionLabel="Go to Orders"
         />
@@ -147,14 +149,21 @@ export default async function JobsPage({
               <Card className="space-y-1.5 hover:border-teal-300">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-stone-900">
-                      {docJob(j.id)} · {j.item_code}
+                    <p className="flex flex-wrap items-center gap-1 text-sm font-bold text-stone-900">
+                      <span>{j.item_code}</span>
+                      <span>·</span>
+                      <HelpTag term="JC" label={docJob(j.id)} />
                     </p>
-                    <p className="truncate text-xs text-stone-500">
-                      {j.po_no
-                        ? `PO ${j.po_no} · ${j.customer_name}`
-                        : "Make for stock"}
+                    <p className="truncate text-xs text-stone-600">
+                      {j.item_description || "Corrugated box"}
                     </p>
+                    {isOwner ? (
+                      <p className="truncate text-[11px] text-stone-500">
+                        {j.po_no
+                          ? `PO ${j.po_no} · ${j.customer_name}`
+                          : "Make for stock"}
+                      </p>
+                    ) : null}
                   </div>
                   <Chip tone={STATUS_TONE[j.status]}>
                     {JOB_STATUS_LABELS[j.status]}
@@ -165,10 +174,12 @@ export default async function JobsPage({
                   <span className="font-semibold text-stone-900">
                     Qty {formatIn(j.qty)} pcs
                   </span>
-                  <span>· Issued {formatKg(j.paper_issued_kg)}</span>
+                  <span>
+                    · <HelpTag term="RM" /> issued {formatKg(j.paper_issued_kg)}
+                  </span>
                   {j.has_open_stage ? <Chip tone="blue">Stage running</Chip> : null}
                   {j.short_layers_count > 0 && j.status !== "done" && j.status !== "cancelled" ? (
-                    <Chip tone="amber">{j.short_layers_count} paper short</Chip>
+                    <Chip tone="amber">{j.short_layers_count} RM short</Chip>
                   ) : null}
                 </div>
               </Card>

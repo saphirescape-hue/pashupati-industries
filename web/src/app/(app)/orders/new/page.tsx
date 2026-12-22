@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { PhoneShell } from "@/components/Shell";
+import { Notice } from "@/components/ui";
 import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 import { NewOrderForm } from "./NewOrderForm";
@@ -23,14 +24,26 @@ export default async function NewOrderPage() {
       .order("code"),
   ]);
   if (!me) redirect("/login");
+  const isOwner = me.role === "owner";
 
   return (
-    <PhoneShell title="New Customer PO" backHref="/orders" me={me}>
-      <NewOrderForm
-        customers={customersRes.data ?? []}
-        plants={plantsRes.data ?? []}
-        items={itemsRes.data ?? []}
-      />
+    <PhoneShell
+      title={isOwner ? "New Customer PO" : "New Order"}
+      backHref="/orders"
+      me={me}
+    >
+      {!isOwner ? (
+        <Notice tone="amber">
+          Only the <strong>Owner</strong> can create new Customer Purchase Orders.
+          Switch to Owner in the top bar to enter a PO.
+        </Notice>
+      ) : (
+        <NewOrderForm
+          customers={customersRes.data ?? []}
+          plants={plantsRes.data ?? []}
+          items={itemsRes.data ?? []}
+        />
+      )}
     </PhoneShell>
   );
 }

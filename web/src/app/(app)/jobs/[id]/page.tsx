@@ -10,6 +10,7 @@ import {
 } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
 import { EndStageForm } from "@/components/EndStageForm";
+import { HelpTag } from "@/components/HelpTag";
 import { PhoneShell } from "@/components/Shell";
 import {
   BTN_DANGER,
@@ -89,6 +90,7 @@ export default async function JobDetailPage({
         .order("id", { ascending: false }),
     ]);
   if (!me) redirect("/login");
+  const isOwner = me.role === "owner";
 
   const job = jobRes.data;
   if (!job) notFound();
@@ -125,23 +127,29 @@ export default async function JobDetailPage({
               {job.item_code}
             </Link>
             <p className="text-xs text-stone-500">
-              {job.item_description || "Corrugated box"} · Bundle{" "}
-              {formatIn(job.bundle_size)}
+              {job.item_description || "Corrugated box"} ·{" "}
+              <HelpTag term="BDL" label="Bundle" /> {formatIn(job.bundle_size)}
             </p>
-            <p className="mt-0.5 text-xs text-stone-600">
-              {job.po_no && job.order_id ? (
-                <Link
-                  href={`/orders/${job.order_id}`}
-                  className="font-semibold text-teal-700 underline"
-                >
-                  Customer PO {job.po_no} ({job.customer_name})
-                </Link>
-              ) : job.po_no ? (
-                `Customer PO ${job.po_no} (${job.customer_name})`
-              ) : (
-                "Make for stock"
-              )}
-            </p>
+            {isOwner ? (
+              <p className="mt-0.5 text-xs text-stone-600">
+                {job.po_no && job.order_id ? (
+                  <Link
+                    href={`/orders/${job.order_id}`}
+                    className="font-semibold text-teal-700 underline"
+                  >
+                    Customer PO {job.po_no} ({job.customer_name})
+                  </Link>
+                ) : job.po_no ? (
+                  `Customer PO ${job.po_no} (${job.customer_name})`
+                ) : (
+                  "Make for stock"
+                )}
+              </p>
+            ) : (
+              <p className="mt-0.5 text-xs text-stone-500">
+                {job.order_line_id ? "Order production" : "Make for stock"}
+              </p>
+            )}
           </div>
           <Chip tone={STATUS_TONE[job.status]}>{JOB_STATUS_LABELS[job.status]}</Chip>
         </div>
@@ -152,13 +160,17 @@ export default async function JobDetailPage({
             <p className="text-sm font-bold text-stone-900">{formatIn(job.qty)}</p>
           </div>
           <div>
-            <p className="text-[11px] text-stone-500">Paper issued</p>
+            <p className="text-[11px] text-stone-500">
+              <HelpTag term="RM" label="RM issued" />
+            </p>
             <p className="text-sm font-bold text-stone-900">
               {formatKg(job.paper_issued_kg)}
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-stone-500">Finished FG</p>
+            <p className="text-[11px] text-stone-500">
+              <HelpTag term="FG" label="Finished FG" />
+            </p>
             <p className="text-sm font-bold text-stone-900">
               {formatIn(job.produced_qty)}
             </p>
@@ -213,7 +225,14 @@ export default async function JobDetailPage({
         ) : null}
       </Card>
 
-      <Section title="Paper check (recipe)">
+      <Section
+        title={
+          <>
+            <HelpTag term="RM" />
+            <span>— Raw Material Paper Check</span>
+          </>
+        }
+      >
         {materials.length === 0 ? (
           <Notice tone="neutral">
             This item has no paper recipe yet — paper check reports 0 shortfall.{" "}
@@ -256,10 +275,10 @@ export default async function JobDetailPage({
               </div>
             ))}
 
-            {linkedPos.length > 0 ? (
+            {isOwner && linkedPos.length > 0 ? (
               <div className="space-y-1.5 border-t border-stone-200 pt-2.5">
                 <p className="text-xs font-semibold text-stone-500">
-                  Linked supplier PO(s)
+                  Linked supplier <HelpTag term="PP" label="PO(s)" />
                 </p>
                 {linkedPos.map((lpo) => (
                   <Link
@@ -276,7 +295,8 @@ export default async function JobDetailPage({
               </div>
             ) : null}
 
-            {shortLayers.length > 0 &&
+            {isOwner &&
+            shortLayers.length > 0 &&
             job.status !== "done" &&
             job.status !== "cancelled" ? (
               <div className="border-t border-stone-200 pt-2.5">

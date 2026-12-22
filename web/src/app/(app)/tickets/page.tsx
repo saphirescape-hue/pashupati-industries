@@ -43,6 +43,7 @@ export default async function TicketsPage({
     supabase.from("v_tickets").select("*").order("id", { ascending: false }),
   ]);
   if (!me) redirect("/login");
+  const isOwner = me.role === "owner";
   const tickets = ticketsRes.data;
 
   const all = tickets ?? [];
@@ -96,16 +97,22 @@ export default async function TicketsPage({
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-sm font-bold text-stone-900">
-                    Ticket #{t.id} · {t.supplier_name}
+                    Ticket #{t.id}
+                    {isOwner ? ` · ${t.supplier_name}` : ""}
                   </p>
                   <p className="text-xs text-stone-500">
-                    <Link
-                      href={`/purchase/${t.po_id}`}
-                      className="font-semibold text-teal-700 underline"
-                    >
-                      {docPo(t.po_id)}
-                    </Link>{" "}
-                    · {t.material_name} ({formatIn(t.received_qty)} {t.unit})
+                    {isOwner ? (
+                      <>
+                        <Link
+                          href={`/purchase/${t.po_id}`}
+                          className="font-semibold text-teal-700 underline"
+                        >
+                          {docPo(t.po_id)}
+                        </Link>{" "}
+                        ·{" "}
+                      </>
+                    ) : null}
+                    {t.material_name} ({formatIn(t.received_qty)} {t.unit})
                   </p>
                 </div>
                 <Chip tone={t.status === "open" ? ISSUE_TONE[t.issue] : "green"}>

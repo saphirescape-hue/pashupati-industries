@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { HelpTag } from "@/components/HelpTag";
 import { PhoneShell } from "@/components/Shell";
 import { BTN_PRIMARY, Card, Chip, Empty, Flash } from "@/components/ui";
 import { formatDate, formatIn, formatPlantLabel } from "@/lib/format";
@@ -22,6 +23,8 @@ export default async function OrdersPage({
       .order("order_id", { ascending: false }),
   ]);
   if (!me) redirect("/login");
+  const isOwner = me.role === "owner";
+
   const filter =
     sp.filter === "ready" || sp.filter === "need_jc" || sp.filter === "all"
       ? sp.filter
@@ -43,14 +46,22 @@ export default async function OrdersPage({
       : openLines;
 
   return (
-    <PhoneShell title="Customer Orders" subtitle="PO lines & dispatch status" me={me}>
+    <PhoneShell
+      title={isOwner ? "Customer Orders" : "Orders"}
+      subtitle={
+        isOwner ? "PO lines & dispatch status" : "Item codes, descriptions & quantities"
+      }
+      me={me}
+    >
       <Flash error={sp.error} ok={sp.ok} />
 
-      <div className="flex items-center gap-2">
-        <Link href="/orders/new" className={BTN_PRIMARY}>
-          + New customer PO
-        </Link>
-      </div>
+      {isOwner ? (
+        <div className="flex items-center gap-2">
+          <Link href="/orders/new" className={BTN_PRIMARY}>
+            + New customer PO
+          </Link>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-4 gap-1.5">
         {[
@@ -75,10 +86,14 @@ export default async function OrdersPage({
 
       {visibleLines.length === 0 ? (
         <Empty
-          title="No customer PO lines yet"
-          hint="Add your box items first under More → Items, then enter a customer PO."
-          actionHref="/orders/new"
-          actionLabel="Enter customer PO"
+          title={isOwner ? "No customer PO lines yet" : "No order items yet"}
+          hint={
+            isOwner
+              ? "Add your box items first under More → Items, then enter a customer PO."
+              : "Active box orders from the owner will appear here."
+          }
+          actionHref={isOwner ? "/orders/new" : undefined}
+          actionLabel={isOwner ? "Enter customer PO" : undefined}
         />
       ) : (
         <div className="space-y-2.5">
@@ -87,21 +102,38 @@ export default async function OrdersPage({
               <Card className="space-y-2 hover:border-teal-300">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-stone-900">
-                      PO {l.po_no} · {l.item_code}
-                    </p>
-                    <p className="truncate text-xs text-stone-600">
-                      {l.customer_name} ·{" "}
-                      {formatPlantLabel({ unit: l.unit, section: l.section })} ·{" "}
-                      {formatDate(l.po_date)}
-                    </p>
+                    {isOwner ? (
+                      <>
+                        <p className="flex flex-wrap items-center gap-1 text-sm font-bold text-stone-900">
+                          <HelpTag term="PO" label={`PO ${l.po_no}`} />
+                          <span>· {l.item_code}</span>
+                        </p>
+                        <p className="truncate text-xs text-stone-600">
+                          {l.item_description || "Corrugated box"}
+                        </p>
+                        <p className="truncate text-[11px] text-stone-500">
+                          {l.customer_name} ·{" "}
+                          {formatPlantLabel({ unit: l.unit, section: l.section })} ·{" "}
+                          {formatDate(l.po_date)}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-sm font-bold text-stone-900">{l.item_code}</p>
+                        <p className="truncate text-xs text-stone-600">
+                          {l.item_description || "Corrugated box"}
+                        </p>
+                      </>
+                    )}
                   </div>
                   {l.cancelled ? (
                     <Chip tone="red">Cancelled</Chip>
                   ) : l.remaining_qty === 0 ? (
                     <Chip tone="green">Dispatched</Chip>
                   ) : l.need_jc_qty > 0 ? (
-                    <Chip tone="amber">Need JC: {formatIn(l.need_jc_qty)}</Chip>
+                    <Chip tone="amber">
+                      <HelpTag term="JC" label="Need JC" />: {formatIn(l.need_jc_qty)}
+                    </Chip>
                   ) : l.fg_pcs >= l.remaining_qty ? (
                     <Chip tone="green">Ready</Chip>
                   ) : (
@@ -111,7 +143,9 @@ export default async function OrdersPage({
 
                 <div className="grid grid-cols-5 gap-1 rounded-xl bg-stone-50 p-2 text-center">
                   <div>
-                    <p className="text-[10px] text-stone-500">Order</p>
+                    <p className="text-[10px] text-stone-500">
+                      <HelpTag term="QTY" label="Order" />
+                    </p>
                     <p className="text-xs font-bold text-stone-900">{formatIn(l.qty)}</p>
                   </div>
                   <div>
@@ -121,19 +155,25 @@ export default async function OrdersPage({
                     </p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-stone-500">Bal</p>
+                    <p className="text-[10px] text-stone-500">
+                      <HelpTag term="BAL" label="Bal" />
+                    </p>
                     <p className="text-xs font-bold text-stone-900">
                       {formatIn(l.remaining_qty)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-stone-500">Prod</p>
+                    <p className="text-[10px] text-stone-500">
+                      <HelpTag term="PROD" label="Prod" />
+                    </p>
                     <p className="text-xs font-bold text-stone-900">
                       {formatIn(l.in_production_qty)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-stone-500">FG</p>
+                    <p className="text-[10px] text-stone-500">
+                      <HelpTag term="FG" label="FG" />
+                    </p>
                     <p className="text-xs font-bold text-stone-900">
                       {formatIn(l.fg_pcs)}
                     </p>

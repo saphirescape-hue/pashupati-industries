@@ -6,6 +6,7 @@ import {
   dispatchOrderLineAction,
 } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
+import { HelpTag } from "@/components/HelpTag";
 import { PhoneShell } from "@/components/Shell";
 import {
   BTN_DANGER,
@@ -50,8 +51,9 @@ export default async function OrderDetailPage({
       .order("order_line_id"),
   ]);
   if (!me) redirect("/login");
-  const lines = linesRes.data;
+  const isOwner = me.role === "owner";
 
+  const lines = linesRes.data;
   if (!lines || lines.length === 0) {
     notFound();
   }
@@ -79,66 +81,90 @@ export default async function OrderDetailPage({
 
   return (
     <PhoneShell
-      title={`PO ${header.po_no}`}
-      subtitle={`${header.customer_name} · ${formatPlantLabel({
-        unit: header.unit,
-        section: header.section,
-      })}`}
+      title={isOwner ? `PO ${header.po_no}` : "Order Items"}
+      subtitle={
+        isOwner
+          ? `${header.customer_name} · ${formatPlantLabel({
+              unit: header.unit,
+              section: header.section,
+            })}`
+          : `${lines.length} item${lines.length === 1 ? "" : "s"} · Quantities & dispatch`
+      }
       backHref="/orders"
       me={me}
     >
       <Flash error={sp.error} warn={sp.warn} ok={sp.ok} />
 
-      <Card className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-sm font-bold text-stone-900">{header.customer_name}</p>
-            <p className="text-xs text-stone-500">
-              {formatPlantLabel({ unit: header.unit, section: header.section })} · PO date{" "}
-              {formatDate(header.po_date)}
-            </p>
+      {isOwner ? (
+        <Card className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-bold text-stone-900">{header.customer_name}</p>
+              <p className="text-xs text-stone-500">
+                {formatPlantLabel({ unit: header.unit, section: header.section })} ·{" "}
+                <HelpTag term="PO" /> date {formatDate(header.po_date)}
+              </p>
+            </div>
+            {header.cancelled ? (
+              <Chip tone="red">Cancelled</Chip>
+            ) : (
+              <Chip tone="teal">Active</Chip>
+            )}
           </div>
-          {header.cancelled ? <Chip tone="red">Cancelled</Chip> : <Chip tone="teal">Active</Chip>}
-        </div>
-        {header.notes ? (
-          <p className="rounded-xl bg-stone-50 px-3 py-2 text-xs text-stone-700">
-            {header.notes}
-          </p>
-        ) : null}
+          {header.notes ? (
+            <p className="rounded-xl bg-stone-50 px-3 py-2 text-xs text-stone-700">
+              {header.notes}
+            </p>
+          ) : null}
 
-        {!header.cancelled && dispatches.length === 0 ? (
-          <form action={cancelCustomerOrderAction} className="pt-1">
-            <input type="hidden" name="order_id" value={orderId} />
-            <Submit
-              label="Cancel PO"
-              confirmText={`Cancel customer PO ${header.po_no}?`}
-              className={BTN_DANGER}
-            />
-          </form>
-        ) : null}
-      </Card>
+          {!header.cancelled && dispatches.length === 0 ? (
+            <form action={cancelCustomerOrderAction} className="pt-1">
+              <input type="hidden" name="order_id" value={orderId} />
+              <Submit
+                label="Cancel PO"
+                confirmText={`Cancel customer PO ${header.po_no}?`}
+                className={BTN_DANGER}
+              />
+            </form>
+          ) : null}
+        </Card>
+      ) : null}
 
-      <Section title="PO lines">
+      <Section
+        title={
+          isOwner ? (
+            <>
+              <HelpTag term="PO" />
+              <span>lines</span>
+            </>
+          ) : (
+            "Items & quantities"
+          )
+        }
+      >
         <div className="space-y-3">
           {lines.map((l) => {
             const maxDispatch = Math.min(l.remaining_qty, Math.max(l.fg_pcs, 0));
             return (
               <Card key={l.order_line_id} className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  <div className="min-w-0">
                     <Link
                       href={`/items/${l.item_id}`}
                       className="text-sm font-bold text-teal-800 underline"
                     >
                       {l.item_code}
                     </Link>
-                    <p className="text-xs text-stone-500">
-                      {l.item_description || "Box"} · {formatRupee(l.rate)}/pc · Bundle{" "}
-                      {formatIn(l.bundle_size)}
+                    <p className="text-xs font-medium text-stone-700">
+                      {l.item_description || "Corrugated box"}
+                    </p>
+                    <p className="text-[11px] text-stone-500">
+                      {isOwner ? `${formatRupee(l.rate)}/pc · ` : ""}
+                      <HelpTag term="BDL" label="Bundle" /> {formatIn(l.bundle_size)} pcs
                     </p>
                   </div>
                   <Chip tone={l.remaining_qty === 0 ? "green" : "amber"}>
-                    Bal {formatIn(l.remaining_qty)}
+                    <HelpTag term="BAL" label="Bal" /> {formatIn(l.remaining_qty)}
                   </Chip>
                 </div>
 
@@ -152,15 +178,21 @@ export default async function OrderDetailPage({
                     <p className="text-xs font-bold">{formatIn(l.dispatched_qty)}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-stone-500">Remaining</p>
+                    <p className="text-[10px] text-stone-500">
+                      <HelpTag term="BAL" label="Bal" />
+                    </p>
                     <p className="text-xs font-bold">{formatIn(l.remaining_qty)}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-stone-500">In prod</p>
+                    <p className="text-[10px] text-stone-500">
+                      <HelpTag term="PROD" label="Prod" />
+                    </p>
                     <p className="text-xs font-bold">{formatIn(l.in_production_qty)}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-stone-500">In FG</p>
+                    <p className="text-[10px] text-stone-500">
+                      <HelpTag term="FG" label="In FG" />
+                    </p>
                     <p className="text-xs font-bold">{formatIn(l.fg_pcs)}</p>
                   </div>
                 </div>
@@ -249,21 +281,30 @@ export default async function OrderDetailPage({
         </div>
       </Section>
 
-      <Section title="Linked job cards">
+      <Section
+        title={
+          <>
+            <span>Linked</span>
+            <HelpTag term="JC" label="job cards" />
+          </>
+        }
+      >
         {jobs.length === 0 ? (
           <Card>
-            <p className="text-xs text-stone-500">No job cards created for this PO yet.</p>
+            <p className="text-xs text-stone-500">No job cards created yet.</p>
           </Card>
         ) : (
           <div className="space-y-2">
             {jobs.map((j) => (
               <Link key={j.id} href={`/jobs/${j.id}`} className="block">
                 <Card className="flex items-center justify-between hover:border-teal-300">
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm font-bold text-stone-900">
-                      {docJob(j.id)} · {j.item_code}
+                      {j.item_code} · <HelpTag term="JC" label={docJob(j.id)} />
                     </p>
-                    <p className="text-xs text-stone-500">Qty {formatIn(j.qty)} pcs</p>
+                    <p className="truncate text-xs text-stone-500">
+                      {j.item_description || "Corrugated box"} · Qty {formatIn(j.qty)} pcs
+                    </p>
                   </div>
                   <Chip tone={j.status === "done" ? "green" : "teal"}>
                     {JOB_STATUS_LABELS[j.status]}

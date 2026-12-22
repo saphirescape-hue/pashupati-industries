@@ -7,6 +7,7 @@ import {
   updateItemMinStockAction,
 } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
+import { HelpTag } from "@/components/HelpTag";
 import { PhoneShell } from "@/components/Shell";
 import {
   BTN_PRIMARY,
@@ -64,6 +65,7 @@ export default async function ItemDetailPage({
       .limit(15),
   ]);
   if (!me) redirect("/login");
+  const isOwner = me.role === "owner";
 
   const item = itemRes.data;
   if (!item) notFound();
@@ -77,7 +79,11 @@ export default async function ItemDetailPage({
   return (
     <PhoneShell
       title={item.code}
-      subtitle={`${item.ply} ply · ${formatRupee(item.rate)}/pc · Bundle ${item.bundle_size}`}
+      subtitle={
+        isOwner
+          ? `${item.ply} ply · ${formatRupee(item.rate)}/pc · Bundle ${item.bundle_size}`
+          : `${item.ply} ply · Bundle ${item.bundle_size} pcs`
+      }
       backHref="/items"
       me={me}
     >
@@ -113,7 +119,14 @@ export default async function ItemDetailPage({
         </div>
       </Card>
 
-      <Section title={`Paper recipe (${recipe.length} layers)`}>
+      <Section
+        title={
+          <>
+            <HelpTag term="RM" />
+            <span>— Paper recipe ({recipe.length} layers)</span>
+          </>
+        }
+      >
         <Card className="space-y-3">
           {recipe.length === 0 ? (
             <Notice tone="amber">
@@ -261,7 +274,7 @@ export default async function ItemDetailPage({
               className={INPUT_CLASS}
             />
           </Field>
-          <div className="grid grid-cols-3 gap-2">
+          <div className={isOwner ? "grid grid-cols-3 gap-2" : "grid grid-cols-2 gap-2"}>
             <Field label="Ply">
               <input
                 name="ply"
@@ -271,16 +284,20 @@ export default async function ItemDetailPage({
                 className={INPUT_CLASS}
               />
             </Field>
-            <Field label="Rate (₹)">
-              <input
-                name="rate"
-                type="number"
-                step="0.01"
-                min={0}
-                defaultValue={item.rate}
-                className={INPUT_CLASS}
-              />
-            </Field>
+            {isOwner ? (
+              <Field label="Rate (₹)">
+                <input
+                  name="rate"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  defaultValue={item.rate}
+                  className={INPUT_CLASS}
+                />
+              </Field>
+            ) : (
+              <input type="hidden" name="rate" value={item.rate} />
+            )}
             <Field label="Bundle size">
               <input
                 name="bundle_size"

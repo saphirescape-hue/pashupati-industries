@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 export async function GET(
@@ -12,18 +13,19 @@ export async function GET(
   }
 
   const supabase = await db();
-  const [{ data: claimsData }, invRes] = await Promise.all([
-    supabase.auth.getClaims(),
-    supabase
-      .from("supplier_invoices")
-      .select("file_path")
-      .eq("id", invoiceId)
-      .single(),
-  ]);
-
-  if (!claimsData?.claims?.sub) {
+  const me = await getMe();
+  if (!me) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (me.role !== "owner") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const invRes = await supabase
+    .from("supplier_invoices")
+    .select("file_path")
+    .eq("id", invoiceId)
+    .single();
 
   const inv = invRes.data;
 

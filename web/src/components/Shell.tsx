@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ArrowLeft, Bell } from "lucide-react";
 import { BottomNav } from "./nav";
 import { RoleSwitcher } from "./client";
+import { HeaderHelpButton } from "./HelpTag";
 import type { Profile } from "@/lib/supabase/me";
 import { switchDemoRoleAction } from "@/app/actions";
 
@@ -51,12 +52,13 @@ export function PhoneShell({
 
           {me ? (
             <div className="flex shrink-0 items-center gap-1.5">
+              <HeaderHelpButton isOwner={me.role === "owner"} />
               <Link
                 href="/alerts"
                 aria-label={
                   unread > 0
-                    ? `${unread} unread alerts`
-                    : "Alerts and notifications"
+                    ? `${unread} low-stock alerts`
+                    : "Low-stock alerts"
                 }
                 className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full border transition ${
                   unread > 0
