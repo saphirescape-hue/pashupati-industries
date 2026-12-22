@@ -4,6 +4,7 @@ import {
   addLooseMaterialAction,
   addPaperAction,
   recordLooseMoveAction,
+  updateLooseMinStockAction,
 } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
 import { PhoneShell } from "@/components/Shell";
@@ -36,6 +37,7 @@ export default async function StockPage({
     q?: string;
     ok?: string;
     error?: string;
+    warn?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -110,9 +112,17 @@ export default async function StockPage({
     return true;
   });
 
+  const lowFgCount = fgItems.filter((it) => it.is_low).length;
+  const filteredFg = fgItems.filter((it) => (filter === "low" ? it.is_low : true));
+
+  const lowLooseCount = looseItems.filter((lm) => lm.is_low).length;
+  const filteredLoose = looseItems.filter((lm) =>
+    filter === "low" ? lm.is_low : true
+  );
+
   return (
     <PhoneShell title="Stock Ledger" subtitle="Reels · Finished · Loose" me={me}>
-      <Flash error={sp.error} ok={sp.ok} />
+      <Flash error={sp.error} warn={sp.warn} ok={sp.ok} />
 
       <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[var(--border)] bg-white p-1">
         {[
@@ -180,7 +190,7 @@ export default async function StockPage({
                     className={INPUT_CLASS}
                   />
                 </Field>
-                <Field label="Low alert (kg)">
+                <Field label="Minimum stock (kg)">
                   <input
                     name="low_stock_kg"
                     type="number"
@@ -242,13 +252,18 @@ export default async function StockPage({
             <div className="space-y-2">
               {filteredReels.map((r) => (
                 <Link key={r.paper_id} href={`/stock/paper/${r.paper_id}`} className="block">
-                  <Card className="flex items-center justify-between gap-2 hover:border-teal-300">
+                  <Card
+                    className={`flex items-center justify-between gap-2 hover:border-teal-300 ${
+                      r.is_low ? "border-rose-200 bg-rose-50/20" : ""
+                    }`}
+                  >
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-stone-900">
                         {formatPaperLabel(r)}
                       </p>
                       <p className="text-xs text-stone-500">
-                        {formatIn(r.reels_balance)} reels · {formatKg(r.kg_balance)}
+                        {formatIn(r.reels_balance)} reels · {formatKg(r.kg_balance)} · Min{" "}
+                        {formatKg(r.low_stock_kg)}
                       </p>
                     </div>
                     {r.reels_unweighed > 0 ? (
@@ -268,24 +283,59 @@ export default async function StockPage({
 
       {tab === "finished" ? (
         <div className="space-y-2.5">
-          {fgItems.length === 0 ? (
+          {fgItems.length > 0 ? (
+            <div className="flex gap-2">
+              {[
+                { key: "all", label: `All (${fgItems.length})` },
+                { key: "low", label: `Low (${lowFgCount})` },
+              ].map((f) => (
+                <Link
+                  key={f.key}
+                  href={`/stock?tab=finished&filter=${f.key}`}
+                  className={`flex-1 rounded-xl border py-1.5 text-center text-[11px] font-semibold ${
+                    filter === f.key
+                      ? "border-teal-600 bg-teal-50 text-teal-900"
+                      : "border-stone-200 bg-white text-stone-600"
+                  }`}
+                >
+                  {f.label}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+
+          {filteredFg.length === 0 ? (
             <Empty
-              title="No box items yet"
-              hint="Add your box catalog under More → Items to track finished-goods stock."
-              actionHref="/items"
-              actionLabel="Go to Items"
+              title={filter === "low" ? "No low finished goods" : "No box items yet"}
+              hint={
+                filter === "low"
+                  ? "All finished goods with minimum levels are above threshold."
+                  : "Add your box catalog under More → Items to track finished-goods stock."
+              }
+              actionHref={filter === "low" ? "/stock?tab=finished" : "/items"}
+              actionLabel={filter === "low" ? "Show all finished goods" : "Go to Items"}
             />
           ) : (
-            fgItems.map((it) => (
+            filteredFg.map((it) => (
               <Link key={it.item_id} href={`/items/${it.item_id}`} className="block">
-                <Card className="flex items-center justify-between gap-2 hover:border-teal-300">
+                <Card
+                  className={`flex items-center justify-between gap-2 hover:border-teal-300 ${
+                    it.is_low ? "border-rose-200 bg-rose-50/20" : ""
+                  }`}
+                >
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-stone-900">{it.code}</p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-sm font-bold text-stone-900">{it.code}</p>
+                      {it.is_low ? <Chip tone="red">Low</Chip> : null}
+                    </div>
                     <p className="truncate text-xs text-stone-500">
                       {it.description || "Box"} · Bundle {formatIn(it.bundle_size)}
+                      {it.min_stock_pcs > 0
+                        ? ` · Min ${formatIn(it.min_stock_pcs)} pcs`
+                        : ""}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="shrink-0 text-right">
                     <p className="text-sm font-bold text-stone-900">
                       {formatIn(it.fg_pcs)} pcs
                     </p>
@@ -312,12 +362,12 @@ export default async function StockPage({
                   placeholder="e.g. Stitching wire, Gum powder, Ink"
                 />
               </Field>
-              <div className="grid grid-cols-2 gap-2">
-                <Field label="Size (optional)">
+              <div className="grid grid-cols-3 gap-2">
+                <Field label="Size (opt)">
                   <input
                     name="size_inch"
                     className={INPUT_CLASS}
-                    placeholder="e.g. 1.5 mm"
+                    placeholder="20 SWG"
                   />
                 </Field>
                 <Field label="Unit">
@@ -328,32 +378,78 @@ export default async function StockPage({
                     className={INPUT_CLASS}
                   />
                 </Field>
+                <Field label="Min stock">
+                  <input
+                    name="min_stock_qty"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    defaultValue={0}
+                    className={INPUT_CLASS}
+                  />
+                </Field>
               </div>
               <Submit label="Add loose material" className={BTN_PRIMARY} />
             </StateForm>
           </Fold>
 
-          {looseItems.length === 0 ? (
+          {looseItems.length > 0 ? (
+            <div className="flex gap-2">
+              {[
+                { key: "all", label: `All (${looseItems.length})` },
+                { key: "low", label: `Low (${lowLooseCount})` },
+              ].map((f) => (
+                <Link
+                  key={f.key}
+                  href={`/stock?tab=loose&filter=${f.key}`}
+                  className={`flex-1 rounded-xl border py-1.5 text-center text-[11px] font-semibold ${
+                    filter === f.key
+                      ? "border-teal-600 bg-teal-50 text-teal-900"
+                      : "border-stone-200 bg-white text-stone-600"
+                  }`}
+                >
+                  {f.label}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+
+          {filteredLoose.length === 0 ? (
             <Empty
-              title="No loose materials yet"
-              hint="Add stitching wire, gum, ink, or other consumables above."
+              title={filter === "low" ? "No low loose materials" : "No loose materials yet"}
+              hint={
+                filter === "low"
+                  ? "All loose materials are above their minimum stock threshold."
+                  : "Add stitching wire, gum, ink, or other consumables above."
+              }
             />
           ) : (
             <div className="space-y-2.5">
-              {looseItems.map((lm) => (
-                <Card key={lm.loose_material_id} className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
+              {filteredLoose.map((lm) => (
+                <Card
+                  key={lm.loose_material_id}
+                  className={`space-y-2.5 ${
+                    lm.is_low ? "border-rose-200 bg-rose-50/20" : ""
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-bold text-stone-900">
-                        {lm.name}
-                        {lm.size_inch ? ` (${lm.size_inch})` : ""}
-                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-sm font-bold text-stone-900">
+                          {lm.name}
+                          {lm.size_inch ? ` (${lm.size_inch})` : ""}
+                        </p>
+                        {lm.is_low ? <Chip tone="red">Low</Chip> : null}
+                      </div>
                       <p className="text-xs text-stone-500">
                         In: {formatIn(lm.qty_in)} · Used: {formatIn(lm.qty_used)}{" "}
                         {lm.unit}
+                        {Number(lm.min_stock_qty) > 0
+                          ? ` · Min ${formatIn(lm.min_stock_qty)} ${lm.unit}`
+                          : " · No min set"}
                       </p>
                     </div>
-                    <Chip tone={lm.qty_balance > 0 ? "teal" : "neutral"}>
+                    <Chip tone={lm.is_low ? "red" : lm.qty_balance > 0 ? "teal" : "neutral"}>
                       {formatIn(lm.qty_balance)} {lm.unit}
                     </Chip>
                   </div>
@@ -402,6 +498,31 @@ export default async function StockPage({
                         </Field>
                       </div>
                       <Submit label="Save movement" className={BTN_PRIMARY} />
+                    </StateForm>
+                  </Fold>
+
+                  <Fold title={`Minimum stock alert (${formatIn(lm.min_stock_qty)} ${lm.unit})`}>
+                    <StateForm action={updateLooseMinStockAction}>
+                      <input
+                        type="hidden"
+                        name="loose_material_id"
+                        value={lm.loose_material_id}
+                      />
+                      <Field
+                        label={`Notify when balance falls below (${lm.unit})`}
+                        hint="Set 0 to disable alert for this material."
+                      >
+                        <input
+                          name="min_stock_qty"
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          required
+                          defaultValue={lm.min_stock_qty}
+                          className={INPUT_CLASS}
+                        />
+                      </Field>
+                      <Submit label="Save minimum stock" className={BTN_SECONDARY} />
                     </StateForm>
                   </Fold>
                 </Card>

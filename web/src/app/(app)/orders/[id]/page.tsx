@@ -36,7 +36,7 @@ export default async function OrderDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; warn?: string }>;
 }) {
   const [{ id }, sp, supabase] = await Promise.all([params, searchParams, db()]);
   const orderId = Number(id);
@@ -87,7 +87,7 @@ export default async function OrderDetailPage({
       backHref="/orders"
       me={me}
     >
-      <Flash error={sp.error} ok={sp.ok} />
+      <Flash error={sp.error} warn={sp.warn} ok={sp.ok} />
 
       <Card className="space-y-2">
         <div className="flex items-center justify-between gap-2">

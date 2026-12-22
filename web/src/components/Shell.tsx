@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Bell } from "lucide-react";
 import { BottomNav } from "./nav";
 import { RoleSwitcher } from "./client";
 import type { Profile } from "@/lib/supabase/me";
@@ -21,6 +21,8 @@ export function PhoneShell({
   showNav?: boolean;
   children: ReactNode;
 }) {
+  const unread = me?.unread_alerts ?? 0;
+
   return (
     <div className="min-h-dvh w-full bg-[var(--bg-outer)] flex justify-center">
       <div className="flex min-h-dvh w-full max-w-[430px] flex-col border-x border-[var(--border)] bg-[var(--bg-app)] shadow-sm">
@@ -48,11 +50,33 @@ export function PhoneShell({
           </div>
 
           {me ? (
-            <RoleSwitcher
-              currentRole={me.role}
-              currentName={me.full_name}
-              onSwitch={switchDemoRoleAction}
-            />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Link
+                href="/alerts"
+                aria-label={
+                  unread > 0
+                    ? `${unread} low-stock notifications`
+                    : "Low-stock notifications"
+                }
+                className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full border transition ${
+                  unread > 0
+                    ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                    : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100"
+                }`}
+              >
+                <Bell className="h-4 w-4" />
+                {unread > 0 ? (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white">
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                ) : null}
+              </Link>
+              <RoleSwitcher
+                currentRole={me.role}
+                currentName={me.full_name}
+                onSwitch={switchDemoRoleAction}
+              />
+            </div>
           ) : null}
         </header>
 

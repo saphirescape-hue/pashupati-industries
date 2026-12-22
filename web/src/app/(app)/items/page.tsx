@@ -81,8 +81,8 @@ export default async function ItemsPage({
               <input name="height_mm" type="number" step="0.1" min="1" className={INPUT_CLASS} />
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Rate (₹ / pc)">
+          <div className="grid grid-cols-3 gap-2">
+            <Field label="Rate (₹/pc)">
               <input
                 name="rate"
                 type="number"
@@ -93,13 +93,22 @@ export default async function ItemsPage({
                 className={INPUT_CLASS}
               />
             </Field>
-            <Field label="Bundle size">
+            <Field label="Bundle">
               <input
                 name="bundle_size"
                 type="number"
                 min="1"
                 required
                 defaultValue={50}
+                className={INPUT_CLASS}
+              />
+            </Field>
+            <Field label="Min FG pcs">
+              <input
+                name="min_stock_pcs"
+                type="number"
+                min="0"
+                defaultValue={0}
                 className={INPUT_CLASS}
               />
             </Field>
@@ -143,8 +152,8 @@ export default async function ItemsPage({
                   </p>
                 </div>
                 <div className="text-right">
-                  <Chip tone={it.fg_pcs > 0 ? "teal" : "neutral"}>
-                    {formatIn(it.fg_pcs)} FG
+                  <Chip tone={it.is_low ? "red" : it.fg_pcs > 0 ? "teal" : "neutral"}>
+                    {formatIn(it.fg_pcs)} FG{it.is_low ? " · Low" : ""}
                   </Chip>
                 </div>
               </Card>

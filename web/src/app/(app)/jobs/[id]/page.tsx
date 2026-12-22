@@ -53,7 +53,7 @@ export default async function JobDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; warn?: string }>;
 }) {
   const [{ id }, sp, supabase] = await Promise.all([params, searchParams, db()]);
   const jobId = Number(id);
@@ -113,7 +113,7 @@ export default async function JobDetailPage({
       backHref="/jobs"
       me={me}
     >
-      <Flash error={sp.error} ok={sp.ok} />
+      <Flash error={sp.error} warn={sp.warn} ok={sp.ok} />
 
       <Card className="space-y-2.5">
         <div className="flex items-start justify-between gap-2">

@@ -36,6 +36,7 @@ const TABS = [
     icon: Menu,
     match: (p: string) =>
       p.startsWith("/more") ||
+      p.startsWith("/alerts") ||
       p.startsWith("/items") ||
       p.startsWith("/purchase") ||
       p.startsWith("/tickets") ||

@@ -93,6 +93,7 @@ export interface Database {
           height_mm: number | null;
           rate: number;
           bundle_size: number;
+          min_stock_pcs: number;
           active: boolean;
           created_at: string;
         };
@@ -105,6 +106,7 @@ export interface Database {
           height_mm?: number | null;
           rate?: number;
           bundle_size?: number;
+          min_stock_pcs?: number;
           active?: boolean;
         };
         Update: {
@@ -116,6 +118,7 @@ export interface Database {
           height_mm?: number | null;
           rate?: number;
           bundle_size?: number;
+          min_stock_pcs?: number;
           active?: boolean;
         };
         Relationships: [];
@@ -156,6 +159,7 @@ export interface Database {
           name: string;
           size_inch: string | null;
           unit: string;
+          min_stock_qty: number;
           active: boolean;
           created_at: string;
         };
@@ -163,12 +167,14 @@ export interface Database {
           name: string;
           size_inch?: string | null;
           unit?: string;
+          min_stock_qty?: number;
           active?: boolean;
         };
         Update: {
           name?: string;
           size_inch?: string | null;
           unit?: string;
+          min_stock_qty?: number;
           active?: boolean;
         };
         Relationships: [];
@@ -589,6 +595,28 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      stock_notifications: {
+        Row: {
+          id: number;
+          category: "paper" | "fg" | "loose";
+          ref_id: number;
+          title: string;
+          message: string;
+          current_qty: number;
+          min_qty: number;
+          unit: string;
+          href: string;
+          is_read: boolean;
+          read_at: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: {
+          is_read?: boolean;
+          read_at?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       v_reel_stock: {
@@ -622,6 +650,8 @@ export interface Database {
           qty_in: number;
           qty_used: number;
           qty_balance: number;
+          min_stock_qty: number;
+          is_low: boolean;
         };
         Relationships: [];
       };
@@ -636,6 +666,21 @@ export interface Database {
           active: boolean;
           fg_pcs: number;
           fg_bundles: number;
+          min_stock_pcs: number;
+          is_low: boolean;
+        };
+        Relationships: [];
+      };
+      v_low_stock_items: {
+        Row: {
+          category: "paper" | "fg" | "loose";
+          ref_id: number;
+          label: string;
+          current_qty: number;
+          min_qty: number;
+          shortfall: number;
+          unit: string;
+          href: string;
         };
         Relationships: [];
       };
@@ -901,6 +946,7 @@ export interface Database {
       };
       reset_operational_data: { Args: Record<string, never>; Returns: undefined };
       seed_demo_data: { Args: Record<string, never>; Returns: undefined };
+      get_my_session: { Args: Record<string, never>; Returns: Json };
       get_today_summary: { Args: Record<string, never>; Returns: Json };
     };
     Enums: {

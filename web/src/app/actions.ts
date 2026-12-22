@@ -31,6 +31,7 @@ function cleanError(err: { message?: string; code?: string } | null | undefined,
 function revalidateAll(includeLayout = false) {
   const paths = [
     "/",
+    "/alerts",
     "/orders",
     "/jobs",
     "/stock",
@@ -224,10 +225,12 @@ export async function addItemAction(
   const heightMm = num(formData, "height_mm");
   const rate = num(formData, "rate") ?? 0;
   const bundleSize = int(formData, "bundle_size") ?? 50;
+  const minStockPcs = int(formData, "min_stock_pcs") ?? 0;
 
   if (!code) return { error: "Enter item code." };
   if (rate < 0) return { error: "Rate cannot be negative." };
   if (bundleSize <= 0) return { error: "Bundle size must be greater than zero." };
+  if (minStockPcs < 0) return { error: "Minimum stock cannot be negative." };
 
   const supabase = await db();
   const { data, error } = await supabase
@@ -241,6 +244,7 @@ export async function addItemAction(
       height_mm: heightMm,
       rate,
       bundle_size: bundleSize,
+      min_stock_pcs: minStockPcs,
     })
     .select("id")
     .single();
@@ -265,11 +269,13 @@ export async function updateItemAction(
   const heightMm = num(formData, "height_mm");
   const rate = num(formData, "rate") ?? 0;
   const bundleSize = int(formData, "bundle_size") ?? 50;
+  const minStockPcs = int(formData, "min_stock_pcs") ?? 0;
   const active = formData.get("active") === "on";
 
   if (!id) return { error: "Missing item id." };
   if (rate < 0) return { error: "Rate cannot be negative." };
   if (bundleSize <= 0) return { error: "Bundle size must be greater than zero." };
+  if (minStockPcs < 0) return { error: "Minimum stock cannot be negative." };
 
   const supabase = await db();
   const { error } = await supabase
@@ -282,6 +288,7 @@ export async function updateItemAction(
       height_mm: heightMm,
       rate,
       bundle_size: bundleSize,
+      min_stock_pcs: minStockPcs,
       active,
     })
     .eq("id", id);
@@ -291,6 +298,39 @@ export async function updateItemAction(
   revalidateAll();
   revalidatePath(`/items/${id}`);
   return { ok: "Item details saved." };
+}
+
+export async function updateItemMinStockAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const itemId = int(formData, "item_id");
+  const minStockPcs = int(formData, "min_stock_pcs");
+
+  if (!itemId || minStockPcs === null || minStockPcs < 0) {
+    return { error: "Enter a non-negative minimum stock in pieces." };
+  }
+
+  const supabase = await db();
+  const { error } = await supabase
+    .from("items")
+    .update({ min_stock_pcs: minStockPcs })
+    .eq("id", itemId);
+
+  if (error) return { error: cleanError(error, "Could not save minimum stock.") };
+
+  const { data: fg } = await supabase
+    .from("v_fg_stock")
+    .select("code, fg_pcs, min_stock_pcs, is_low")
+    .eq("item_id", itemId)
+    .single();
+
+  revalidateAll();
+  revalidatePath(`/items/${itemId}`);
+  const warn = fg?.is_low
+    ? `Low stock alert: ${fg.code} is at ${fg.fg_pcs} pcs (minimum ${fg.min_stock_pcs} pcs).`
+    : undefined;
+  return { ok: `Minimum stock updated to ${minStockPcs} pcs.`, warn };
 }
 
 export async function addItemRecipeLayerAction(
@@ -368,20 +408,55 @@ export async function addLooseMaterialAction(
   const name = str(formData, "name");
   const sizeInch = optStr(formData, "size_inch");
   const unit = str(formData, "unit") || "nos";
+  const minStockQty = num(formData, "min_stock_qty") ?? 0;
 
   if (!name) return { error: "Enter material name." };
+  if (minStockQty < 0) return { error: "Minimum stock cannot be negative." };
 
   const supabase = await db();
   const { error } = await supabase.from("loose_materials").insert({
     name,
     size_inch: sizeInch,
     unit,
+    min_stock_qty: minStockQty,
   });
 
   if (error) return { error: cleanError(error, "Could not add loose material.") };
 
   revalidateAll();
   return { ok: `Added ${name} (${unit}).` };
+}
+
+export async function updateLooseMinStockAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const looseMaterialId = int(formData, "loose_material_id");
+  const minStockQty = num(formData, "min_stock_qty");
+
+  if (!looseMaterialId || minStockQty === null || minStockQty < 0) {
+    return { error: "Enter a non-negative minimum stock." };
+  }
+
+  const supabase = await db();
+  const { error } = await supabase
+    .from("loose_materials")
+    .update({ min_stock_qty: minStockQty })
+    .eq("id", looseMaterialId);
+
+  if (error) return { error: cleanError(error, "Could not update minimum stock.") };
+
+  const { data: ls } = await supabase
+    .from("v_loose_stock")
+    .select("name, unit, qty_balance, min_stock_qty, is_low")
+    .eq("loose_material_id", looseMaterialId)
+    .single();
+
+  revalidateAll();
+  const warn = ls?.is_low
+    ? `Low stock alert: ${ls.name} is at ${ls.qty_balance} ${ls.unit} (minimum ${ls.min_stock_qty} ${ls.unit}).`
+    : undefined;
+  return { ok: `Minimum stock updated to ${minStockQty}.`, warn };
 }
 
 export async function updateMachinePulseAction(
@@ -519,12 +594,32 @@ export async function dispatchOrderLineAction(
     return { error: cleanError(error, "Dispatch failed.") };
   }
 
+  const { data: ol } = await supabase
+    .from("v_order_lines")
+    .select("item_id")
+    .eq("order_line_id", orderLineId)
+    .single();
+
+  let warnMsg = "";
+  if (ol?.item_id) {
+    const { data: fg } = await supabase
+      .from("v_fg_stock")
+      .select("code, fg_pcs, min_stock_pcs, is_low")
+      .eq("item_id", ol.item_id)
+      .single();
+    if (fg?.is_low) {
+      warnMsg = `Low stock alert: ${fg.code} dropped to ${fg.fg_pcs} pcs (minimum ${fg.min_stock_pcs} pcs).`;
+    }
+  }
+
   revalidateAll();
   if (orderId) {
     revalidatePath(`/orders/${orderId}`);
-    redirect(`/orders/${orderId}?ok=${encodeURIComponent(`Dispatched ${qty} pcs.`)}`);
+    const q = new URLSearchParams({ ok: `Dispatched ${qty} pcs.` });
+    if (warnMsg) q.set("warn", warnMsg);
+    redirect(`/orders/${orderId}?${q.toString()}`);
   }
-  return { ok: `Dispatched ${qty} pcs.` };
+  return { ok: `Dispatched ${qty} pcs.`, warn: warnMsg || undefined };
 }
 
 export async function createJobFromOrderLineAction(
@@ -669,9 +764,30 @@ export async function issueRecipePaperAction(formData: FormData): Promise<void> 
     redirect(`/jobs/${jobId}?error=${encodeURIComponent(error.message)}`);
   }
 
+  const { data: matRows } = await supabase
+    .from("v_job_material_check")
+    .select("paper_id")
+    .eq("job_card_id", jobId);
+
+  let warnMsg = "";
+  const paperIds = [...new Set((matRows ?? []).map((r) => r.paper_id))];
+  if (paperIds.length > 0) {
+    const { data: lowPapers } = await supabase
+      .from("v_reel_stock")
+      .select("bf, gsm, width_inch, colour, kg_balance, low_stock_kg")
+      .in("paper_id", paperIds)
+      .eq("is_low", true);
+    if (lowPapers && lowPapers.length > 0) {
+      const p = lowPapers[0];
+      warnMsg = `Low stock alert: ${p.bf} BF · ${p.gsm} GSM · ${p.width_inch}″ ${p.colour} dropped to ${p.kg_balance} kg (minimum ${p.low_stock_kg} kg).`;
+    }
+  }
+
   revalidateAll();
   revalidatePath(`/jobs/${jobId}`);
-  redirect(`/jobs/${jobId}?ok=${encodeURIComponent(`Issued ${kg} kg of paper from reel stock.`)}`);
+  const q = new URLSearchParams({ ok: `Issued ${kg} kg of paper from reel stock.` });
+  if (warnMsg) q.set("warn", warnMsg);
+  redirect(`/jobs/${jobId}?${q.toString()}`);
 }
 
 export async function startStageAction(
@@ -791,9 +907,21 @@ export async function recordReelMoveAction(
 
   if (error) return { error: cleanError(error, "Could not record reel movement.") };
 
+  const { data: stock } = await supabase
+    .from("v_reel_stock")
+    .select("bf, gsm, width_inch, colour, kg_balance, low_stock_kg, is_low")
+    .eq("paper_id", paperId)
+    .single();
+
   revalidateAll();
   revalidatePath(`/stock/paper/${paperId}`);
-  return { ok: direction === "in" ? "Reels added to stock." : "Reel usage recorded." };
+  const warn = stock?.is_low
+    ? `Low stock alert: ${stock.bf} BF · ${stock.gsm} GSM · ${stock.width_inch}″ ${stock.colour} is at ${stock.kg_balance} kg (minimum ${stock.low_stock_kg} kg).`
+    : undefined;
+  return {
+    ok: direction === "in" ? "Reels added to stock." : "Reel usage recorded.",
+    warn,
+  };
 }
 
 export async function weighUnweighedReelsAction(
@@ -843,9 +971,18 @@ export async function updatePaperAlertAction(
 
   if (error) return { error: cleanError(error, "Could not update alert level.") };
 
+  const { data: stock } = await supabase
+    .from("v_reel_stock")
+    .select("kg_balance, low_stock_kg, is_low")
+    .eq("paper_id", paperId)
+    .single();
+
   revalidateAll();
   revalidatePath(`/stock/paper/${paperId}`);
-  return { ok: `Alert threshold updated to ${lowStockKg} kg.` };
+  const warn = stock?.is_low
+    ? `Low stock alert: current balance is ${stock.kg_balance} kg (below minimum ${stock.low_stock_kg} kg).`
+    : undefined;
+  return { ok: `Minimum stock updated to ${lowStockKg} kg.`, warn };
 }
 
 export async function recordLooseMoveAction(
@@ -873,8 +1010,17 @@ export async function recordLooseMoveAction(
 
   if (error) return { error: cleanError(error, "Could not record loose material move.") };
 
+  const { data: ls } = await supabase
+    .from("v_loose_stock")
+    .select("name, unit, qty_balance, min_stock_qty, is_low")
+    .eq("loose_material_id", looseMaterialId)
+    .single();
+
   revalidateAll();
-  return { ok: direction === "in" ? "Stock added." : "Usage recorded." };
+  const warn = ls?.is_low
+    ? `Low stock alert: ${ls.name} dropped to ${ls.qty_balance} ${ls.unit} (minimum ${ls.min_stock_qty} ${ls.unit}).`
+    : undefined;
+  return { ok: direction === "in" ? "Stock added." : "Usage recorded.", warn };
 }
 
 export async function adjustFgStockAction(
@@ -903,9 +1049,42 @@ export async function adjustFgStockAction(
 
   if (error) return { error: cleanError(error, "Could not adjust finished goods.") };
 
+  const { data: fg } = await supabase
+    .from("v_fg_stock")
+    .select("code, fg_pcs, min_stock_pcs, is_low")
+    .eq("item_id", itemId)
+    .single();
+
   revalidateAll();
   revalidatePath(`/items/${itemId}`);
-  return { ok: "Finished-goods stock updated." };
+  const warn = fg?.is_low
+    ? `Low stock alert: ${fg.code} is at ${fg.fg_pcs} pcs (minimum ${fg.min_stock_pcs} pcs).`
+    : undefined;
+  return { ok: "Finished-goods stock updated.", warn };
+}
+
+export async function markAlertReadAction(formData: FormData): Promise<void> {
+  const id = int(formData, "id");
+  if (!id) return;
+
+  const supabase = await db();
+  await supabase
+    .from("stock_notifications")
+    .update({ is_read: true, read_at: new Date().toISOString() })
+    .eq("id", id);
+
+  revalidateAll(true);
+}
+
+export async function markAllAlertsReadAction(): Promise<void> {
+  const supabase = await db();
+  await supabase
+    .from("stock_notifications")
+    .update({ is_read: true, read_at: new Date().toISOString() })
+    .eq("is_read", false);
+
+  revalidateAll(true);
+  redirect("/alerts?ok=All+notifications+marked+as+read");
 }
 
 // ---------------------------------------------------------------------------

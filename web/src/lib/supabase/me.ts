@@ -3,7 +3,14 @@ import { cache } from "react";
 import type { Database } from "@/lib/database.types";
 import { db } from "./server";
 
-export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+export type Profile = Database["public"]["Tables"]["profiles"]["Row"] & {
+  unread_alerts: number;
+};
+
+type SessionPayload = {
+  profile: Database["public"]["Tables"]["profiles"]["Row"] | null;
+  unread_alerts: number;
+};
 
 export const getMe = cache(async (): Promise<Profile | null> => {
   const supabase = await db();
@@ -12,13 +19,15 @@ export const getMe = cache(async (): Promise<Profile | null> => {
 
   if (!userId) return null;
 
-  const { data } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", userId)
-    .single();
+  const { data } = await supabase.rpc("get_my_session");
+  const payload = data as unknown as SessionPayload | null;
 
-  return data ?? null;
+  if (!payload?.profile) return null;
+
+  return {
+    ...payload.profile,
+    unread_alerts: Number(payload.unread_alerts ?? 0),
+  };
 });
 
 export async function requireMe(): Promise<Profile> {

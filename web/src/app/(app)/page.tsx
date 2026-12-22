@@ -22,6 +22,10 @@ type TodaySummary = {
   running_jobs: number;
   waiting_jobs: number;
   low_papers: number;
+  low_fg: number;
+  low_loose: number;
+  low_total: number;
+  unread_alerts: number;
   unweighed_papers: number;
   open_tickets: number;
   draft_pos: number;
@@ -60,6 +64,10 @@ export default async function TodayPage({
     running_jobs: 0,
     waiting_jobs: 0,
     low_papers: 0,
+    low_fg: 0,
+    low_loose: 0,
+    low_total: 0,
+    unread_alerts: 0,
     unweighed_papers: 0,
     open_tickets: 0,
     draft_pos: 0,
@@ -102,19 +110,28 @@ export default async function TodayPage({
       tone: s.waiting_jobs > 0 ? "amber" : s.running_jobs > 0 ? "teal" : "neutral",
     },
     {
-      label: "Paper low",
-      value: formatIn(s.low_papers),
+      label: "Low stock alerts",
+      value: formatIn(s.low_total ?? s.low_papers),
       sub:
-        s.unweighed_papers > 0
+        (s.low_total ?? s.low_papers) > 0
+          ? `${formatIn(s.low_papers)} reels · ${formatIn(s.low_fg ?? 0)} FG · ${formatIn(
+              s.low_loose ?? 0
+            )} loose`
+          : s.unweighed_papers > 0
           ? `${formatIn(s.unweighed_papers)} specs unweighed`
-          : "All reels weighed",
+          : "All stock above min",
       href:
-        s.low_papers > 0
-          ? "/stock?tab=reels&filter=low"
+        (s.low_total ?? s.low_papers) > 0
+          ? "/alerts"
           : s.unweighed_papers > 0
           ? "/stock?tab=reels&filter=unweighed"
           : "/stock?tab=reels",
-      tone: s.low_papers > 0 ? "red" : s.unweighed_papers > 0 ? "amber" : "green",
+      tone:
+        (s.low_total ?? s.low_papers) > 0
+          ? "red"
+          : s.unweighed_papers > 0
+          ? "amber"
+          : "green",
     },
     {
       label: "Open tickets",

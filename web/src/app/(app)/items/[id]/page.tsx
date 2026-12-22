@@ -4,6 +4,7 @@ import {
   adjustFgStockAction,
   deleteItemRecipeLayerAction,
   updateItemAction,
+  updateItemMinStockAction,
 } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
 import { PhoneShell } from "@/components/Shell";
@@ -82,6 +83,13 @@ export default async function ItemDetailPage({
     >
       <Flash error={sp.error} ok={sp.ok} />
 
+      {fg?.is_low ? (
+        <Notice tone="red">
+          Below minimum FG stock: <strong>{formatIn(fg.fg_pcs)} pcs</strong> available
+          vs minimum <strong>{formatIn(fg.min_stock_pcs)} pcs</strong>.
+        </Notice>
+      ) : null}
+
       <Card className="space-y-2">
         <div className="flex items-center justify-between">
           <div>
@@ -94,9 +102,12 @@ export default async function ItemDetailPage({
                     item.height_mm ?? "—"
                   } mm`
                 : "Dimensions not set"}
+              {item.min_stock_pcs > 0
+                ? ` · Min ${formatIn(item.min_stock_pcs)} pcs`
+                : ""}
             </p>
           </div>
-          <Chip tone={(fg?.fg_pcs ?? 0) > 0 ? "teal" : "neutral"}>
+          <Chip tone={fg?.is_low ? "red" : (fg?.fg_pcs ?? 0) > 0 ? "teal" : "neutral"}>
             {formatIn(fg?.fg_pcs ?? 0)} pcs ({formatIn(fg?.fg_bundles ?? 0)} bdl)
           </Chip>
         </div>
@@ -219,6 +230,27 @@ export default async function ItemDetailPage({
         </StateForm>
       </Fold>
 
+      <Fold title={`Minimum FG stock alert (${formatIn(item.min_stock_pcs)} pcs)`}>
+        <StateForm action={updateItemMinStockAction}>
+          <input type="hidden" name="item_id" value={item.id} />
+          <Field
+            label="Notify when finished goods fall below (pcs)"
+            hint="Set 0 to disable low-stock notifications for this box item."
+          >
+            <input
+              name="min_stock_pcs"
+              type="number"
+              min={0}
+              step={1}
+              required
+              defaultValue={item.min_stock_pcs}
+              className={INPUT_CLASS}
+            />
+          </Field>
+          <Submit label="Save minimum stock" className={BTN_SECONDARY} />
+        </StateForm>
+      </Fold>
+
       <Fold title="Edit item details">
         <StateForm action={updateItemAction}>
           <input type="hidden" name="id" value={item.id} />
@@ -288,6 +320,15 @@ export default async function ItemDetailPage({
               />
             </Field>
           </div>
+          <Field label="Minimum FG stock (pcs)">
+            <input
+              name="min_stock_pcs"
+              type="number"
+              min={0}
+              defaultValue={item.min_stock_pcs}
+              className={INPUT_CLASS}
+            />
+          </Field>
           <label className="flex items-center gap-2 text-sm font-medium text-stone-700">
             <input type="checkbox" name="active" defaultChecked={item.active} />
             Active item

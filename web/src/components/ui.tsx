@@ -98,11 +98,13 @@ export function Field({
 export function Flash({
   error,
   ok,
+  warn,
 }: {
   error?: string | null;
   ok?: string | null;
+  warn?: string | null;
 }) {
-  if (!error && !ok) return null;
+  if (!error && !ok && !warn) return null;
   return (
     <div className="space-y-2">
       {error ? (
@@ -111,6 +113,20 @@ export function Flash({
           className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-800"
         >
           {error}
+        </div>
+      ) : null}
+      {warn ? (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-medium text-amber-950"
+        >
+          <span>{warn}</span>
+          <Link
+            href="/alerts"
+            className="shrink-0 text-xs font-bold text-amber-900 underline"
+          >
+            Alerts →
+          </Link>
         </div>
       ) : null}
       {ok ? (

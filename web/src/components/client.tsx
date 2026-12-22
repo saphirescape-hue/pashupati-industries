@@ -39,6 +39,7 @@ export function Submit({
 export type ActionState = {
   error?: string;
   ok?: string;
+  warn?: string;
 };
 
 export function StateForm({
@@ -54,7 +55,7 @@ export function StateForm({
 
   return (
     <form action={formAction} className={className}>
-      <Flash error={state?.error} ok={state?.ok} />
+      <Flash error={state?.error} warn={state?.warn} ok={state?.ok} />
       {children}
     </form>
   );

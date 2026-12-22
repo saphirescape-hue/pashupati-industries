@@ -19,7 +19,8 @@ import { ROLE_LABELS } from "@/lib/format";
 import { requireMe } from "@/lib/supabase/me";
 
 const LINKS = [
-  { href: "/items", title: "Box Items & Recipes", desc: "Cartons, ply, rates, paper BOM" },
+  { href: "/alerts", title: "Low-Stock Notifications", desc: "Reels, finished goods & loose stock below minimum" },
+  { href: "/items", title: "Box Items & Recipes", desc: "Cartons, ply, rates, paper BOM & min stock" },
   { href: "/purchase", title: "Supplier Purchase Orders", desc: "POs, approvals, GRN, invoices, payables" },
   { href: "/tickets", title: "Supplier Issue Tickets", desc: "Receipt defects, short deliveries, rate issues" },
   { href: "/suppliers", title: "Suppliers", desc: "Paper mills and loose material vendors" },

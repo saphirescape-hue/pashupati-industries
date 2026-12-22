@@ -33,7 +33,7 @@ export default async function PaperDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; warn?: string }>;
 }) {
   const [{ id }, sp, supabase] = await Promise.all([params, searchParams, db()]);
   const paperId = Number(id);
@@ -59,11 +59,18 @@ export default async function PaperDetailPage({
   return (
     <PhoneShell
       title={label}
-      subtitle={`${formatIn(stock.width_mm)} mm wide · Alert < ${formatKg(stock.low_stock_kg)}`}
+      subtitle={`${formatIn(stock.width_mm)} mm wide · Min ${formatKg(stock.low_stock_kg)}`}
       backHref="/stock?tab=reels"
       me={me}
     >
-      <Flash error={sp.error} ok={sp.ok} />
+      <Flash error={sp.error} warn={sp.warn} ok={sp.ok} />
+
+      {stock.is_low ? (
+        <Notice tone="red">
+          Below minimum stock: <strong>{formatKg(stock.kg_balance)}</strong> available
+          vs minimum <strong>{formatKg(stock.low_stock_kg)}</strong>.
+        </Notice>
+      ) : null}
 
       <Card className="space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -180,10 +187,13 @@ export default async function PaperDetailPage({
         </StateForm>
       </Fold>
 
-      <Fold title="Low-stock alert level">
+      <Fold title={`Minimum stock alert (${formatKg(stock.low_stock_kg)})`}>
         <StateForm action={updatePaperAlertAction}>
           <input type="hidden" name="paper_id" value={paperId} />
-          <Field label="Alert when balance falls below (kg)">
+          <Field
+            label="Notify when balance falls below (kg)"
+            hint="Set 0 to disable low-stock notifications for this spec."
+          >
             <input
               name="low_stock_kg"
               type="number"
@@ -194,7 +204,7 @@ export default async function PaperDetailPage({
               className={INPUT_CLASS}
             />
           </Field>
-          <Submit label="Save alert level" className={BTN_SECONDARY} />
+          <Submit label="Save minimum kg" className={BTN_SECONDARY} />
         </StateForm>
       </Fold>
 
