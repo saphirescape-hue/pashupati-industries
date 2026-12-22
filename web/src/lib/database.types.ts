@@ -702,6 +702,7 @@ export interface Database {
           paper_issued_kg: number;
           has_open_stage: boolean;
           short_layers_count: number;
+          order_id: number | null;
         };
         Relationships: [];
       };
@@ -899,6 +900,7 @@ export interface Database {
         Returns: number;
       };
       reset_operational_data: { Args: Record<string, never>; Returns: undefined };
+      seed_demo_data: { Args: Record<string, never>; Returns: undefined };
       get_today_summary: { Args: Record<string, never>; Returns: Json };
     };
     Enums: {

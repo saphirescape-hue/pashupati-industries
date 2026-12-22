@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PhoneShell } from "@/components/Shell";
-import { Card, Chip, Empty, Section, type Tone } from "@/components/ui";
+import { Card, Chip, Empty, Flash, Section, type Tone } from "@/components/ui";
 import {
   docJob,
   formatIn,
@@ -37,8 +37,12 @@ type TodaySummary = {
   }>;
 };
 
-export default async function TodayPage() {
-  const supabase = await db();
+export default async function TodayPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ok?: string; error?: string }>;
+}) {
+  const [sp, supabase] = await Promise.all([searchParams, db()]);
   const [me, summaryRes] = await Promise.all([
     getMe(),
     supabase.rpc("get_today_summary"),
@@ -77,14 +81,14 @@ export default async function TodayPage() {
       label: "Ready to dispatch",
       value: formatIn(s.ready_lines),
       sub: `${formatIn(s.ready_pieces)} pcs in FG stock`,
-      href: "/orders",
+      href: "/orders?filter=ready",
       tone: s.ready_lines > 0 ? "green" : "neutral",
     },
     {
       label: "Need a job card",
       value: formatIn(s.need_jc_lines),
       sub: `${formatIn(s.need_jc_pieces)} pcs short`,
-      href: "/orders",
+      href: "/orders?filter=need_jc",
       tone: s.need_jc_lines > 0 ? "amber" : "neutral",
     },
     {
@@ -123,7 +127,7 @@ export default async function TodayPage() {
       label: "Supplier POs to approve",
       value: formatIn(s.draft_pos),
       sub: s.draft_pos > 0 ? "Needs Owner approval" : "None pending",
-      href: "/purchase",
+      href: s.draft_pos > 0 ? "/purchase?filter=draft" : "/purchase",
       tone: s.draft_pos > 0 ? "amber" : "neutral",
     },
     {
@@ -155,6 +159,7 @@ export default async function TodayPage() {
 
   return (
     <PhoneShell title="Today" subtitle="Pashupati Industries" me={me}>
+      <Flash error={sp.error} ok={sp.ok} />
       <Section title="Operations summary">
         <div className="grid grid-cols-2 gap-2.5">
           {tiles.map((t) => (

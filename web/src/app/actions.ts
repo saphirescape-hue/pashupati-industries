@@ -1254,3 +1254,14 @@ export async function resetPrototypeAction(formData: FormData): Promise<void> {
   revalidateAll(true);
   redirect("/more?ok=Prototype+reset+to+baseline+seed");
 }
+
+export async function seedDemoDataAction(formData: FormData): Promise<void> {
+  void formData;
+  const supabase = await db();
+  const { error } = await supabase.rpc("seed_demo_data");
+  if (error) {
+    redirect(`/more?error=${encodeURIComponent(error.message)}`);
+  }
+  revalidateAll(true);
+  redirect("/?ok=Sample+demo+data+loaded");
+}

@@ -1,9 +1,14 @@
 import Link from "next/link";
-import { resetPrototypeAction, signOutAction } from "@/app/actions";
+import {
+  resetPrototypeAction,
+  seedDemoDataAction,
+  signOutAction,
+} from "@/app/actions";
 import { Submit } from "@/components/client";
 import { PhoneShell } from "@/components/Shell";
 import {
   BTN_DANGER,
+  BTN_PRIMARY,
   BTN_SECONDARY,
   Card,
   Chip,
@@ -67,13 +72,22 @@ export default async function MorePage({
           </form>
 
           {isOwner ? (
-            <form action={resetPrototypeAction}>
-              <Submit
-                label="Reset prototype to baseline seed"
-                confirmText="Delete all entered items, orders, jobs, POs, and tickets, and restore the baseline 13 plants, 7 machines, 54 papers, and 225 unweighed reels?"
-                className={BTN_DANGER}
-              />
-            </form>
+            <>
+              <form action={seedDemoDataAction}>
+                <Submit
+                  label="Load sample demo data"
+                  confirmText="Replace current data with the realistic Pashupati Industries client-walkthrough sample dataset (5 items, 4 orders, 4 jobs, 3 supplier POs, 1 open ticket, weighed & low paper reels)?"
+                  className={BTN_PRIMARY}
+                />
+              </form>
+              <form action={resetPrototypeAction}>
+                <Submit
+                  label="Reset prototype to baseline seed"
+                  confirmText="Delete all entered items, orders, jobs, POs, and tickets, and restore the baseline 13 plants, 7 machines, 54 papers, and 225 unweighed reels?"
+                  className={BTN_DANGER}
+                />
+              </form>
+            </>
           ) : null}
         </div>
       </Section>

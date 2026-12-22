@@ -37,9 +37,10 @@ const PO_TONE: Record<PurchaseStatus, Tone> = {
 export default async function PurchasePage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; error?: string }>;
+  searchParams: Promise<{ filter?: string; ok?: string; error?: string }>;
 }) {
   const [sp, supabase] = await Promise.all([searchParams, db()]);
+  const filter = sp.filter || "all";
 
   const [me, posRes, suppliersRes] = await Promise.all([
     getMe(),
@@ -55,9 +56,24 @@ export default async function PurchasePage({
   ]);
   if (!me) redirect("/login");
 
-  const pos = posRes.data ?? [];
+  const allPos = posRes.data ?? [];
   const suppliers = suppliersRes.data ?? [];
-  const totalPayable = pos.reduce((s, p) => s + Number(p.payable_amount || 0), 0);
+  const totalPayable = allPos.reduce((s, p) => s + Number(p.payable_amount || 0), 0);
+
+  const draftPos = allPos.filter((p) => p.status === "draft");
+  const openPos = allPos.filter(
+    (p) => p.status === "approved" || p.status === "sent" || p.status === "partially_received"
+  );
+  const donePos = allPos.filter((p) => p.status === "received" || p.status === "cancelled");
+
+  const pos =
+    filter === "draft"
+      ? draftPos
+      : filter === "open"
+      ? openPos
+      : filter === "done"
+      ? donePos
+      : allPos;
 
   return (
     <PhoneShell title="Purchase" subtitle="Supplier POs & payables" backHref="/more" me={me}>
@@ -98,6 +114,27 @@ export default async function PurchasePage({
           </StateForm>
         )}
       </Fold>
+
+      <div className="grid grid-cols-4 gap-1.5">
+        {[
+          { key: "all", href: "/purchase", label: `All (${allPos.length})` },
+          { key: "draft", href: "/purchase?filter=draft", label: `Approve (${draftPos.length})` },
+          { key: "open", href: "/purchase?filter=open", label: `Open (${openPos.length})` },
+          { key: "done", href: "/purchase?filter=done", label: `Done (${donePos.length})` },
+        ].map((t) => (
+          <Link
+            key={t.key}
+            href={t.href}
+            className={`rounded-xl border py-2 text-center text-[11px] font-semibold ${
+              filter === t.key
+                ? "border-teal-600 bg-teal-50 text-teal-900"
+                : "border-stone-200 bg-white text-stone-600"
+            }`}
+          >
+            {t.label}
+          </Link>
+        ))}
+      </div>
 
       {pos.length === 0 ? (
         <Empty

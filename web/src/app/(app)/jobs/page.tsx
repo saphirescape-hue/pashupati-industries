@@ -102,9 +102,22 @@ export default async function JobsPage({
 
       <div className="flex gap-2">
         {[
-          { key: "active", label: "Active" },
-          { key: "done", label: "Done" },
-          { key: "all", label: "All" },
+          {
+            key: "active",
+            label: `Active (${
+              allJobs.filter(
+                (j) =>
+                  j.status === "draft" ||
+                  j.status === "awaiting_material" ||
+                  j.status === "in_production"
+              ).length
+            })`,
+          },
+          {
+            key: "done",
+            label: `Done (${allJobs.filter((j) => j.status === "done").length})`,
+          },
+          { key: "all", label: `All (${allJobs.length})` },
         ].map((t) => (
           <Link
             key={t.key}

@@ -9,7 +9,7 @@ import { db } from "@/lib/supabase/server";
 export default async function OrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ show?: string; ok?: string; error?: string }>;
+  searchParams: Promise<{ show?: string; filter?: string; ok?: string; error?: string }>;
 }) {
   const supabase = await db();
   const [me, sp, linesRes] = await Promise.all([
@@ -22,12 +22,25 @@ export default async function OrdersPage({
       .order("order_id", { ascending: false }),
   ]);
   if (!me) redirect("/login");
-  const showAll = sp.show === "all";
-  const lines = linesRes.data;
+  const filter =
+    sp.filter === "ready" || sp.filter === "need_jc" || sp.filter === "all"
+      ? sp.filter
+      : sp.show === "all"
+      ? "all"
+      : "open";
+  const allLines = linesRes.data ?? [];
+  const openLines = allLines.filter((l) => !l.cancelled && l.remaining_qty > 0);
+  const readyLines = openLines.filter((l) => l.fg_pcs > 0);
+  const needJcLines = openLines.filter((l) => l.need_jc_qty > 0);
 
-  const visibleLines = (lines ?? []).filter((l) =>
-    showAll ? true : !l.cancelled && l.remaining_qty > 0
-  );
+  const visibleLines =
+    filter === "all"
+      ? allLines
+      : filter === "ready"
+      ? readyLines
+      : filter === "need_jc"
+      ? needJcLines
+      : openLines;
 
   return (
     <PhoneShell title="Customer Orders" subtitle="PO lines & dispatch status" me={me}>
@@ -39,27 +52,25 @@ export default async function OrdersPage({
         </Link>
       </div>
 
-      <div className="flex gap-2">
-        <Link
-          href="/orders"
-          className={`flex-1 rounded-xl border py-2 text-center text-xs font-semibold ${
-            !showAll
-              ? "border-teal-600 bg-teal-50 text-teal-900"
-              : "border-stone-200 bg-white text-stone-600"
-          }`}
-        >
-          Open lines
-        </Link>
-        <Link
-          href="/orders?show=all"
-          className={`flex-1 rounded-xl border py-2 text-center text-xs font-semibold ${
-            showAll
-              ? "border-teal-600 bg-teal-50 text-teal-900"
-              : "border-stone-200 bg-white text-stone-600"
-          }`}
-        >
-          All lines
-        </Link>
+      <div className="grid grid-cols-4 gap-1.5">
+        {[
+          { key: "open", href: "/orders", label: `Open (${openLines.length})` },
+          { key: "ready", href: "/orders?filter=ready", label: `Ready (${readyLines.length})` },
+          { key: "need_jc", href: "/orders?filter=need_jc", label: `Need JC (${needJcLines.length})` },
+          { key: "all", href: "/orders?filter=all", label: `All (${allLines.length})` },
+        ].map((t) => (
+          <Link
+            key={t.key}
+            href={t.href}
+            className={`rounded-xl border py-2 text-center text-[11px] font-semibold ${
+              filter === t.key
+                ? "border-teal-600 bg-teal-50 text-teal-900"
+                : "border-stone-200 bg-white text-stone-600"
+            }`}
+          >
+            {t.label}
+          </Link>
+        ))}
       </div>
 
       {visibleLines.length === 0 ? (

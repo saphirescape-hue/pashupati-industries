@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
   cancelJobAction,
-  endStageAction,
   finishJobAction,
   issueRecipePaperAction,
   orderShortPaperAction,
@@ -10,6 +9,7 @@ import {
   startStageAction,
 } from "@/app/actions";
 import { StateForm, Submit } from "@/components/client";
+import { EndStageForm } from "@/components/EndStageForm";
 import { PhoneShell } from "@/components/Shell";
 import {
   BTN_DANGER,
@@ -27,11 +27,13 @@ import {
 } from "@/components/ui";
 import {
   docJob,
+  docPo,
   formatDateTime,
   formatIn,
   formatKg,
   formatPaperLabel,
   JOB_STATUS_LABELS,
+  PO_STATUS_LABELS,
   STAGE_LABELS,
   type JobStatus,
 } from "@/lib/format";
@@ -56,30 +58,36 @@ export default async function JobDetailPage({
   const [{ id }, sp, supabase] = await Promise.all([params, searchParams, db()]);
   const jobId = Number(id);
 
-  const [me, jobRes, matRes, stagesRes, logsRes, suppliersRes] = await Promise.all([
-    getMe(),
-    supabase.from("v_job_cards").select("*").eq("id", jobId).single(),
-    supabase
-      .from("v_job_material_check")
-      .select("*")
-      .eq("job_card_id", jobId)
-      .order("layer"),
-    supabase
-      .from("v_job_stages")
-      .select("*")
-      .eq("job_card_id", jobId)
-      .order("stage_order"),
-    supabase
-      .from("job_stage_logs")
-      .select("*")
-      .eq("job_card_id", jobId)
-      .order("id", { ascending: false }),
-    supabase
-      .from("suppliers")
-      .select("id, name")
-      .eq("active", true)
-      .order("name"),
-  ]);
+  const [me, jobRes, matRes, stagesRes, logsRes, suppliersRes, linkedPosRes] =
+    await Promise.all([
+      getMe(),
+      supabase.from("v_job_cards").select("*").eq("id", jobId).single(),
+      supabase
+        .from("v_job_material_check")
+        .select("*")
+        .eq("job_card_id", jobId)
+        .order("layer"),
+      supabase
+        .from("v_job_stages")
+        .select("*")
+        .eq("job_card_id", jobId)
+        .order("stage_order"),
+      supabase
+        .from("job_stage_logs")
+        .select("*")
+        .eq("job_card_id", jobId)
+        .order("id", { ascending: false }),
+      supabase
+        .from("suppliers")
+        .select("id, name")
+        .eq("active", true)
+        .order("name"),
+      supabase
+        .from("v_purchase_orders")
+        .select("id, supplier_name, status")
+        .eq("job_card_id", jobId)
+        .order("id", { ascending: false }),
+    ]);
   if (!me) redirect("/login");
 
   const job = jobRes.data;
@@ -89,6 +97,9 @@ export default async function JobDetailPage({
   const stages = stagesRes.data ?? [];
   const logs = logsRes.data ?? [];
   const suppliers = suppliersRes.data ?? [];
+  const linkedPos = linkedPosRes.data ?? [];
+  const completedStagesCount = stages.filter((s) => s.stage_state === "completed").length;
+  const runningStagesCount = stages.filter((s) => s.stage_state === "running").length;
 
   const shortLayers = materials.filter((m) => Number(m.kg_short) > 0);
   const bundlingStage = stages.find((s) => s.stage === "bundling");
@@ -118,9 +129,18 @@ export default async function JobDetailPage({
               {formatIn(job.bundle_size)}
             </p>
             <p className="mt-0.5 text-xs text-stone-600">
-              {job.po_no
-                ? `Customer PO ${job.po_no} (${job.customer_name})`
-                : "Make for stock"}
+              {job.po_no && job.order_id ? (
+                <Link
+                  href={`/orders/${job.order_id}`}
+                  className="font-semibold text-teal-700 underline"
+                >
+                  Customer PO {job.po_no} ({job.customer_name})
+                </Link>
+              ) : job.po_no ? (
+                `Customer PO ${job.po_no} (${job.customer_name})`
+              ) : (
+                "Make for stock"
+              )}
             </p>
           </div>
           <Chip tone={STATUS_TONE[job.status]}>{JOB_STATUS_LABELS[job.status]}</Chip>
@@ -236,6 +256,26 @@ export default async function JobDetailPage({
               </div>
             ))}
 
+            {linkedPos.length > 0 ? (
+              <div className="space-y-1.5 border-t border-stone-200 pt-2.5">
+                <p className="text-xs font-semibold text-stone-500">
+                  Linked supplier PO(s)
+                </p>
+                {linkedPos.map((lpo) => (
+                  <Link
+                    key={lpo.id}
+                    href={`/purchase/${lpo.id}`}
+                    className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50/50 px-3 py-2 text-xs font-semibold text-teal-900 hover:bg-teal-50"
+                  >
+                    <span>
+                      {docPo(lpo.id)} · {lpo.supplier_name}
+                    </span>
+                    <Chip tone="amber">{PO_STATUS_LABELS[lpo.status]}</Chip>
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+
             {shortLayers.length > 0 &&
             job.status !== "done" &&
             job.status !== "cancelled" ? (
@@ -269,7 +309,15 @@ export default async function JobDetailPage({
         )}
       </Section>
 
-      <Section title="7 Production stages">
+      <Section
+        title="7 Production stages"
+        action={
+          <span className="text-[11px] font-semibold text-stone-500">
+            {completedStagesCount}/7 done
+            {runningStagesCount > 0 ? ` · ${runningStagesCount} live` : ""}
+          </span>
+        }
+      >
         <div className="space-y-2.5">
           {stages.map((s) => {
             const isRunning = s.stage_state === "running";
@@ -314,68 +362,13 @@ export default async function JobDetailPage({
                         ? ` · Start reading: ${formatIn(s.open_counter_start)}`
                         : ""}
                     </p>
-                    <StateForm action={endStageAction}>
-                      <input type="hidden" name="job_id" value={job.id} />
-                      <input type="hidden" name="log_id" value={s.open_log_id} />
-
-                      {s.has_counter ? (
-                        <Field
-                          label="End counter reading"
-                          hint={
-                            s.open_counter_start !== null
-                              ? `Formula if Good is left blank: (End − ${formatIn(
-                                  s.open_counter_start
-                                )}) × ${s.pcs_per_pulse} − Rejected`
-                              : "Optional if typing Good pieces directly"
-                          }
-                        >
-                          <input
-                            name="counter_end"
-                            type="number"
-                            min={0}
-                            step={1}
-                            className={INPUT_CLASS}
-                            placeholder="Reading from machine counter"
-                          />
-                        </Field>
-                      ) : null}
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <Field
-                          label={
-                            s.has_counter && s.open_counter_start !== null
-                              ? "Good pcs (optional)"
-                              : "Good pieces"
-                          }
-                        >
-                          <input
-                            name="good_qty"
-                            type="number"
-                            min={0}
-                            step={1}
-                            required={!s.has_counter || s.open_counter_start === null}
-                            className={INPUT_CLASS}
-                            placeholder={
-                              s.has_counter && s.open_counter_start !== null
-                                ? "Auto"
-                                : "Required"
-                            }
-                          />
-                        </Field>
-                        <Field label="Rejected pcs">
-                          <input
-                            name="reject_qty"
-                            type="number"
-                            min={0}
-                            step={1}
-                            defaultValue={0}
-                            className={INPUT_CLASS}
-                          />
-                        </Field>
-                      </div>
-
-                      <Submit label="End stage run" className={BTN_PRIMARY} />
-                    </StateForm>
+                    <EndStageForm
+                      jobId={job.id}
+                      logId={s.open_log_id}
+                      hasCounter={s.has_counter}
+                      pcsPerPulse={s.pcs_per_pulse}
+                      counterStart={s.open_counter_start}
+                    />
                   </div>
                 ) : job.status === "in_production" ? (
                   <StateForm action={startStageAction} className="space-y-2">
