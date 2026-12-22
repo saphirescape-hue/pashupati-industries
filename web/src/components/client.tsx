@@ -62,10 +62,10 @@ export function StateForm({
 }
 
 const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
-  owner: "Approve POs, roles, machine counters",
-  office: "Customer POs, dispatch, invoices",
-  store: "Reels, loose stock, goods receipt",
-  floor: "Run stages & counter readings",
+  owner: "POs, rates, payables, approvals & masters",
+  office: "Item codes, quantities, dispatch & jobs",
+  store: "RM reels, FG stock & goods receipt",
+  floor: "Run job cards, 7 stages & counters",
 };
 
 const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
