@@ -184,3 +184,48 @@ export function todayIsoDate(): string {
   const d = String(now.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
+
+export function addDaysIsoDate(days: number): string {
+  const dt = new Date();
+  dt.setDate(dt.getDate() + days);
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, "0");
+  const d = String(dt.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function daysUntilIsoDate(isoDate: string): number {
+  const parts = isoDate.slice(0, 10).split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return 0;
+  const dueUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+  const istParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  })
+    .format(new Date())
+    .split("-")
+    .map(Number);
+  const todayUtc = Date.UTC(istParts[0], istParts[1] - 1, istParts[2]);
+  return Math.round((dueUtc - todayUtc) / 86_400_000);
+}
+
+export function formatDeadlineBadge(daysLeft: number): {
+  label: string;
+  tone: "red" | "amber" | "teal" | "neutral";
+} {
+  if (daysLeft < 0) {
+    return { label: `${Math.abs(daysLeft)}d overdue`, tone: "red" };
+  }
+  if (daysLeft === 0) {
+    return { label: "Due today", tone: "red" };
+  }
+  if (daysLeft <= 3) {
+    return { label: `${daysLeft}d left`, tone: "amber" };
+  }
+  if (daysLeft <= 7) {
+    return { label: `${daysLeft}d left`, tone: "teal" };
+  }
+  return { label: `${daysLeft}d left`, tone: "neutral" };
+}

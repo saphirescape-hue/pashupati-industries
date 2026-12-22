@@ -10,6 +10,7 @@ import type {
   StockDirection,
   UserRole,
 } from "@/lib/format";
+import { formatDate, formatRupee } from "@/lib/format";
 import { db } from "@/lib/supabase/server";
 
 const DEMO_PASS = "pashupati123";
@@ -1310,12 +1311,13 @@ export async function addSupplierInvoiceAction(
   const poId = int(formData, "po_id");
   const invoiceNo = str(formData, "invoice_no");
   const invoiceDate = str(formData, "invoice_date");
+  const dueDate = str(formData, "due_date");
   const amount = num(formData, "amount");
   const paidAmount = num(formData, "paid_amount") ?? 0;
   const file = formData.get("file");
 
-  if (!poId || !invoiceNo || !invoiceDate || amount === null || amount < 0) {
-    return { error: "Enter invoice number, date, and amount." };
+  if (!poId || !invoiceNo || !invoiceDate || !dueDate || amount === null || amount < 0) {
+    return { error: "Enter invoice number, invoice date, payment deadline, and amount." };
   }
   if (paidAmount < 0 || paidAmount > amount) {
     return { error: "Paid amount must be between 0 and the invoice amount." };
@@ -1347,21 +1349,44 @@ export async function addSupplierInvoiceAction(
     fileName = file.name;
   }
 
-  const { error } = await supabase.from("supplier_invoices").insert({
-    po_id: poId,
-    invoice_no: invoiceNo,
-    invoice_date: invoiceDate,
-    amount,
-    paid_amount: paidAmount,
-    file_path: filePath,
-    file_name: fileName,
-  });
+  const { data: inserted, error } = await supabase
+    .from("supplier_invoices")
+    .insert({
+      po_id: poId,
+      invoice_no: invoiceNo,
+      invoice_date: invoiceDate,
+      due_date: dueDate,
+      amount,
+      paid_amount: paidAmount,
+      file_path: filePath,
+      file_name: fileName,
+    })
+    .select("id")
+    .single();
 
   if (error) return { error: cleanError(error, "Could not save invoice.") };
 
+  let warn: string | undefined;
+  if (inserted?.id) {
+    const { data: pay } = await supabase
+      .from("v_payables")
+      .select("invoice_no, payable_amount, due_date, days_left, is_alert")
+      .eq("invoice_id", inserted.id)
+      .maybeSingle();
+    if (pay?.is_alert) {
+      const timing =
+        pay.days_left < 0
+          ? `${Math.abs(pay.days_left)}d overdue`
+          : pay.days_left === 0
+          ? "due today"
+          : `due in ${pay.days_left}d`;
+      warn = `Payment deadline alert: ${pay.invoice_no} (${formatRupee(pay.payable_amount)}) is ${timing} (${formatDate(pay.due_date)}).`;
+    }
+  }
+
   revalidateAll();
   revalidatePath(`/purchase/${poId}`);
-  return { ok: `Invoice ${invoiceNo} added.` };
+  return { ok: `Invoice ${invoiceNo} added (deadline ${formatDate(dueDate)}).`, warn };
 }
 
 export async function recordInvoicePaymentAction(
@@ -1371,22 +1396,50 @@ export async function recordInvoicePaymentAction(
   const poId = int(formData, "po_id");
   const invoiceId = int(formData, "invoice_id");
   const paidAmount = num(formData, "paid_amount");
+  const dueDate = optStr(formData, "due_date");
 
   if (!invoiceId || paidAmount === null || paidAmount < 0) {
     return { error: "Enter a valid paid amount." };
   }
 
   const supabase = await db();
+  const patch: { paid_amount: number; due_date?: string } = {
+    paid_amount: paidAmount,
+  };
+  if (dueDate) patch.due_date = dueDate;
+
   const { error } = await supabase
     .from("supplier_invoices")
-    .update({ paid_amount: paidAmount })
+    .update(patch)
     .eq("id", invoiceId);
 
   if (error) return { error: cleanError(error, "Could not update payment.") };
 
+  const { data: pay } = await supabase
+    .from("v_payables")
+    .select("invoice_no, payable_amount, due_date, days_left, is_alert")
+    .eq("invoice_id", invoiceId)
+    .maybeSingle();
+
+  let warn: string | undefined;
+  if (pay?.is_alert) {
+    const timing =
+      pay.days_left < 0
+        ? `${Math.abs(pay.days_left)}d overdue`
+        : pay.days_left === 0
+        ? "due today"
+        : `due in ${pay.days_left}d`;
+    warn = `Payment deadline alert: ${pay.invoice_no} (${formatRupee(pay.payable_amount)}) is ${timing} (${formatDate(pay.due_date)}).`;
+  }
+
   revalidateAll();
   if (poId) revalidatePath(`/purchase/${poId}`);
-  return { ok: "Payment updated." };
+  return {
+    ok: pay
+      ? `Updated — ${formatRupee(pay.payable_amount)} payable (deadline ${formatDate(pay.due_date)}).`
+      : "Invoice marked fully paid.",
+    warn,
+  };
 }
 
 export async function receiveGoodsAction(

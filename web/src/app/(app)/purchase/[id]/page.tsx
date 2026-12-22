@@ -27,9 +27,12 @@ import {
   type Tone,
 } from "@/components/ui";
 import {
+  addDaysIsoDate,
+  daysUntilIsoDate,
   docJob,
   docPo,
   formatDate,
+  formatDeadlineBadge,
   formatIn,
   formatPaperLabel,
   formatRupee,
@@ -54,7 +57,7 @@ export default async function PurchaseDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; warn?: string }>;
 }) {
   const [{ id }, sp, supabase] = await Promise.all([params, searchParams, db()]);
   const poId = Number(id);
@@ -131,7 +134,7 @@ export default async function PurchaseDetailPage({
       backHref="/purchase"
       me={me}
     >
-      <Flash error={sp.error} ok={sp.ok} />
+      <Flash error={sp.error} warn={sp.warn} ok={sp.ok} />
 
       <Card className="space-y-2.5">
         <div className="flex items-start justify-between gap-2">
@@ -434,6 +437,18 @@ export default async function PurchaseDetailPage({
                 />
               </Field>
             </div>
+            <Field
+              label="Payment deadline (due date)"
+              hint="Alerts automatically when 3 days or less remain, or when overdue."
+            >
+              <input
+                name="due_date"
+                type="date"
+                required
+                defaultValue={addDaysIsoDate(30)}
+                className={INPUT_CLASS}
+              />
+            </Field>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Amount (₹)">
                 <input
@@ -470,21 +485,49 @@ export default async function PurchaseDetailPage({
 
         {invoices.map((inv) => {
           const invPayable = Number(inv.amount) - Number(inv.paid_amount);
+          const daysLeft = daysUntilIsoDate(inv.due_date);
+          const badge = formatDeadlineBadge(daysLeft);
+          const isUrgent = invPayable > 0 && daysLeft <= 3;
           return (
-            <Card key={inv.id} className="space-y-2">
+            <Card
+              key={inv.id}
+              className={`space-y-2 ${
+                invPayable > 0 && daysLeft <= 0
+                  ? "border-rose-300 bg-rose-50/20"
+                  : isUrgent
+                  ? "border-amber-300 bg-amber-50/20"
+                  : ""
+              }`}
+            >
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-bold text-stone-900">
                     {inv.invoice_no}
                   </p>
                   <p className="text-xs text-stone-500">
-                    {formatDate(inv.invoice_date)} · Total {formatRupee(inv.amount)} ·
+                    Bill {formatDate(inv.invoice_date)} · Total {formatRupee(inv.amount)} ·
                     Paid {formatRupee(inv.paid_amount)}
                   </p>
+                  <p
+                    className={`text-xs font-medium ${
+                      invPayable > 0 && daysLeft <= 0
+                        ? "text-rose-700"
+                        : isUrgent
+                        ? "text-amber-800"
+                        : "text-stone-600"
+                    }`}
+                  >
+                    Deadline: {formatDate(inv.due_date)}
+                  </p>
                 </div>
-                <Chip tone={invPayable > 0 ? "amber" : "green"}>
-                  Due {formatRupee(invPayable)}
-                </Chip>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <Chip tone={invPayable > 0 ? "amber" : "green"}>
+                    {invPayable > 0 ? `Due ${formatRupee(invPayable)}` : "Paid"}
+                  </Chip>
+                  {invPayable > 0 ? (
+                    <Chip tone={badge.tone}>{badge.label}</Chip>
+                  ) : null}
+                </div>
               </div>
 
               {inv.file_path ? (
@@ -498,26 +541,37 @@ export default async function PurchaseDetailPage({
                 </a>
               ) : null}
 
-              <Fold title="Record payment">
+              <Fold title="Record payment / edit deadline">
                 <StateForm action={recordInvoicePaymentAction}>
                   <input type="hidden" name="po_id" value={po.id} />
                   <input type="hidden" name="invoice_id" value={inv.id} />
-                  <Field
-                    label="Total paid amount (₹)"
-                    hint={`Invoice total: ${formatRupee(inv.amount)}`}
-                  >
-                    <input
-                      name="paid_amount"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      max={inv.amount}
-                      required
-                      defaultValue={inv.paid_amount}
-                      className={INPUT_CLASS}
-                    />
-                  </Field>
-                  <Submit label="Update paid amount" className={BTN_SECONDARY} />
+                  <div className="grid grid-cols-2 gap-2">
+                    <Field
+                      label="Total paid (₹)"
+                      hint={`Total: ${formatRupee(inv.amount)}`}
+                    >
+                      <input
+                        name="paid_amount"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max={inv.amount}
+                        required
+                        defaultValue={inv.paid_amount}
+                        className={INPUT_CLASS}
+                      />
+                    </Field>
+                    <Field label="Deadline">
+                      <input
+                        name="due_date"
+                        type="date"
+                        required
+                        defaultValue={inv.due_date}
+                        className={INPUT_CLASS}
+                      />
+                    </Field>
+                  </div>
+                  <Submit label="Save payment & deadline" className={BTN_SECONDARY} />
                 </StateForm>
               </Fold>
             </Card>

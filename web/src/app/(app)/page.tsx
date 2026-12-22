@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PhoneShell } from "@/components/Shell";
-import { Card, Chip, Empty, Flash, Section, type Tone } from "@/components/ui";
+import { Card, Chip, Empty, Flash, Notice, Section, type Tone } from "@/components/ui";
 import {
   docJob,
+  docPo,
+  formatDate,
+  formatDeadlineBadge,
   formatIn,
   formatRupee,
   STAGE_LABELS,
@@ -30,6 +33,21 @@ type TodaySummary = {
   open_tickets: number;
   draft_pos: number;
   total_payable: number;
+  overdue_payables: number;
+  due_soon_payables: number;
+  alert_payables: number;
+  next_payable_days: number | null;
+  payables: Array<{
+    invoice_id: number;
+    po_id: number;
+    supplier_name: string;
+    invoice_no: string;
+    due_date: string;
+    payable_amount: number;
+    days_left: number;
+    urgency: "overdue" | "due_today" | "due_soon" | "ok";
+    is_alert: boolean;
+  }>;
   running_machines: Array<{
     machine_id: number;
     name: string;
@@ -72,10 +90,39 @@ export default async function TodayPage({
     open_tickets: 0,
     draft_pos: 0,
     total_payable: 0,
+    overdue_payables: 0,
+    due_soon_payables: 0,
+    alert_payables: 0,
+    next_payable_days: null,
+    payables: [],
     running_machines: [],
   }) as unknown as TodaySummary;
 
   const runningMachines = s.running_machines ?? [];
+  const payables = s.payables ?? [];
+  const overduePayables = s.overdue_payables ?? 0;
+  const dueSoonPayables = s.due_soon_payables ?? 0;
+  const alertPayables = s.alert_payables ?? 0;
+
+  const payableSub =
+    overduePayables > 0 && dueSoonPayables > 0
+      ? `${overduePayables} overdue · ${dueSoonPayables} due soon`
+      : overduePayables > 0
+      ? `${overduePayables} overdue payment${overduePayables === 1 ? "" : "s"}`
+      : dueSoonPayables > 0
+      ? `${dueSoonPayables} due within 3 days`
+      : s.next_payable_days !== null && s.next_payable_days !== undefined
+      ? `Next due in ${s.next_payable_days}d`
+      : "Invoiced minus paid";
+
+  const payableTone: Tone =
+    overduePayables > 0
+      ? "red"
+      : dueSoonPayables > 0
+      ? "amber"
+      : Number(s.total_payable) > 0
+      ? "blue"
+      : "neutral";
 
   const tiles = [
     {
@@ -150,9 +197,9 @@ export default async function TodayPage({
     {
       label: "Payable",
       value: formatRupee(s.total_payable),
-      sub: "Invoiced minus paid",
+      sub: payableSub,
       href: "/purchase",
-      tone: Number(s.total_payable) > 0 ? "blue" : "neutral",
+      tone: payableTone,
     },
   ] as const;
 
@@ -177,6 +224,27 @@ export default async function TodayPage({
   return (
     <PhoneShell title="Today" subtitle="Pashupati Industries" me={me}>
       <Flash error={sp.error} ok={sp.ok} />
+
+      {alertPayables > 0 ? (
+        <Notice tone={overduePayables > 0 ? "red" : "amber"}>
+          <div className="flex items-center justify-between gap-2">
+            <span>
+              <strong>
+                {overduePayables > 0
+                  ? `${overduePayables} payable${overduePayables === 1 ? "" : "s"} overdue`
+                  : `${dueSoonPayables} payable${dueSoonPayables === 1 ? "" : "s"} due soon`}
+              </strong>
+              {overduePayables > 0 && dueSoonPayables > 0
+                ? ` · ${dueSoonPayables} due within 3 days`
+                : " — payment deadline alert"}
+            </span>
+            <Link href="/alerts" className="shrink-0 font-bold underline">
+              Alerts →
+            </Link>
+          </div>
+        </Notice>
+      ) : null}
+
       <Section title="Operations summary">
         <div className="grid grid-cols-2 gap-2.5">
           {tiles.map((t) => (
@@ -202,6 +270,51 @@ export default async function TodayPage({
           ))}
         </div>
       </Section>
+
+      {payables.length > 0 ? (
+        <Section
+          title={`Payables & deadlines (${payables.length})`}
+          action={
+            <Link href="/purchase" className="text-xs font-semibold text-teal-700">
+              All POs →
+            </Link>
+          }
+        >
+          <div className="space-y-2">
+            {payables.map((p) => {
+              const badge = formatDeadlineBadge(p.days_left);
+              const cardBorder =
+                p.days_left <= 0
+                  ? "border-rose-300 bg-rose-50/30"
+                  : p.days_left <= 3
+                  ? "border-amber-300 bg-amber-50/30"
+                  : "";
+              return (
+                <Link key={p.invoice_id} href={`/purchase/${p.po_id}`} className="block">
+                  <Card
+                    className={`flex items-center justify-between gap-2 hover:border-teal-300 ${cardBorder}`}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-stone-900">
+                        {p.supplier_name}
+                      </p>
+                      <p className="truncate text-xs text-stone-600">
+                        {p.invoice_no} · {docPo(p.po_id)} · Due {formatDate(p.due_date)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span className="text-sm font-bold text-stone-900">
+                        {formatRupee(p.payable_amount)}
+                      </span>
+                      <Chip tone={badge.tone}>{badge.label}</Chip>
+                    </div>
+                  </Card>
+                </Link>
+              );
+            })}
+          </div>
+        </Section>
+      ) : null}
 
       <Section
         title="On the machines now"

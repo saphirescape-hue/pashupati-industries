@@ -13,11 +13,13 @@ import {
   Fold,
   INPUT_CLASS,
   Notice,
+  Section,
   type Tone,
 } from "@/components/ui";
 import {
   docPo,
   formatDate,
+  formatDeadlineBadge,
   formatRupee,
   PO_STATUS_LABELS,
   type PurchaseStatus,
@@ -42,7 +44,7 @@ export default async function PurchasePage({
   const [sp, supabase] = await Promise.all([searchParams, db()]);
   const filter = sp.filter || "all";
 
-  const [me, posRes, suppliersRes] = await Promise.all([
+  const [me, posRes, suppliersRes, payablesRes] = await Promise.all([
     getMe(),
     supabase
       .from("v_purchase_orders")
@@ -53,12 +55,22 @@ export default async function PurchasePage({
       .select("id, name")
       .eq("active", true)
       .order("name"),
+    supabase
+      .from("v_payables")
+      .select("*")
+      .order("due_date", { ascending: true })
+      .order("invoice_id", { ascending: true }),
   ]);
   if (!me) redirect("/login");
 
   const allPos = posRes.data ?? [];
   const suppliers = suppliersRes.data ?? [];
+  const openPayables = payablesRes.data ?? [];
   const totalPayable = allPos.reduce((s, p) => s + Number(p.payable_amount || 0), 0);
+  const overdueCount = openPayables.filter((p) => p.days_left < 0).length;
+  const dueSoonCount = openPayables.filter(
+    (p) => p.days_left >= 0 && p.days_left <= 3
+  ).length;
 
   const draftPos = allPos.filter((p) => p.status === "draft");
   const openPos = allPos.filter(
@@ -79,17 +91,70 @@ export default async function PurchasePage({
     <PhoneShell title="Purchase" subtitle="Supplier POs & payables" backHref="/more" me={me}>
       <Flash error={sp.error} ok={sp.ok} />
 
-      <Card className="flex items-center justify-between">
+      <Card
+        className={`flex items-center justify-between gap-2 ${
+          overdueCount > 0
+            ? "border-rose-300 bg-rose-50/30"
+            : dueSoonCount > 0
+            ? "border-amber-300 bg-amber-50/30"
+            : ""
+        }`}
+      >
         <div>
           <p className="text-xs font-medium text-stone-500">Total payable</p>
           <p className="text-xl font-bold text-stone-900">
             {formatRupee(totalPayable)}
           </p>
+          {overdueCount > 0 || dueSoonCount > 0 ? (
+            <p className="mt-0.5 text-[11px] font-semibold text-rose-700">
+              {overdueCount > 0 ? `${overdueCount} overdue` : ""}
+              {overdueCount > 0 && dueSoonCount > 0 ? " · " : ""}
+              {dueSoonCount > 0 ? `${dueSoonCount} due within 3 days` : ""}
+            </p>
+          ) : null}
         </div>
         <Link href="/tickets" className="text-xs font-semibold text-teal-700">
           View tickets →
         </Link>
       </Card>
+
+      {openPayables.length > 0 ? (
+        <Section title={`Payable deadlines (${openPayables.length})`}>
+          <div className="space-y-2">
+            {openPayables.map((p) => {
+              const badge = formatDeadlineBadge(p.days_left);
+              return (
+                <Link key={p.invoice_id} href={`/purchase/${p.po_id}`} className="block">
+                  <Card
+                    className={`flex items-center justify-between gap-2 hover:border-teal-300 ${
+                      p.days_left <= 0
+                        ? "border-rose-300 bg-rose-50/20"
+                        : p.days_left <= 3
+                        ? "border-amber-300 bg-amber-50/20"
+                        : ""
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-stone-900">
+                        {p.supplier_name}
+                      </p>
+                      <p className="truncate text-xs text-stone-600">
+                        {p.invoice_no} · {docPo(p.po_id)} · Due {formatDate(p.due_date)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span className="text-sm font-bold text-stone-900">
+                        {formatRupee(p.payable_amount)}
+                      </span>
+                      <Chip tone={badge.tone}>{badge.label}</Chip>
+                    </div>
+                  </Card>
+                </Link>
+              );
+            })}
+          </div>
+        </Section>
+      ) : null}
 
       <Fold title="+ New supplier PO">
         {suppliers.length === 0 ? (
@@ -162,6 +227,11 @@ export default async function PurchasePage({
                 <div className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
                   <span>Invoiced {formatRupee(po.invoiced_amount)}</span>
                   <span>· Payable {formatRupee(po.payable_amount)}</span>
+                  {Number(po.payable_amount) > 0 && po.min_days_left !== null ? (
+                    <Chip tone={formatDeadlineBadge(po.min_days_left).tone}>
+                      {formatDeadlineBadge(po.min_days_left).label}
+                    </Chip>
+                  ) : null}
                   {po.open_tickets > 0 ? (
                     <Chip tone="red">{po.open_tickets} open ticket(s)</Chip>
                   ) : null}

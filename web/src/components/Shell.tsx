@@ -55,8 +55,8 @@ export function PhoneShell({
                 href="/alerts"
                 aria-label={
                   unread > 0
-                    ? `${unread} low-stock notifications`
-                    : "Low-stock notifications"
+                    ? `${unread} unread alerts`
+                    : "Alerts and notifications"
                 }
                 className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full border transition ${
                   unread > 0

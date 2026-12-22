@@ -436,6 +436,7 @@ export interface Database {
           po_id: number;
           invoice_no: string;
           invoice_date: string;
+          due_date: string;
           amount: number;
           paid_amount: number;
           file_path: string | null;
@@ -447,6 +448,7 @@ export interface Database {
           po_id: number;
           invoice_no: string;
           invoice_date: string;
+          due_date?: string;
           amount: number;
           paid_amount?: number;
           file_path?: string | null;
@@ -454,6 +456,7 @@ export interface Database {
           created_by?: string | null;
         };
         Update: {
+          due_date?: string;
           paid_amount?: number;
         };
         Relationships: [];
@@ -601,7 +604,7 @@ export interface Database {
       stock_notifications: {
         Row: {
           id: number;
-          category: "paper" | "fg" | "loose";
+          category: "paper" | "fg" | "loose" | "payable";
           ref_id: number;
           title: string;
           message: string;
@@ -811,6 +814,24 @@ export interface Database {
         };
         Relationships: [];
       };
+      v_payables: {
+        Row: {
+          invoice_id: number;
+          po_id: number;
+          supplier_id: number;
+          supplier_name: string;
+          invoice_no: string;
+          invoice_date: string;
+          due_date: string;
+          amount: number;
+          paid_amount: number;
+          payable_amount: number;
+          days_left: number;
+          urgency: "overdue" | "due_today" | "due_soon" | "ok";
+          is_alert: boolean;
+        };
+        Relationships: [];
+      };
       v_purchase_orders: {
         Row: {
           id: number;
@@ -830,6 +851,10 @@ export interface Database {
           paid_amount: number;
           payable_amount: number;
           open_tickets: number;
+          next_due_date: string | null;
+          min_days_left: number | null;
+          overdue_invoices: number;
+          due_soon_invoices: number;
         };
         Relationships: [];
       };
