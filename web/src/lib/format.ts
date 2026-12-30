@@ -1,4 +1,23 @@
-export type UserRole = "owner" | "office" | "store" | "floor";
+export type UserRole = "owner" | "management" | "office" | "store" | "floor";
+
+export function canViewFull(role: UserRole | null | undefined): boolean {
+  return role === "owner" || role === "management";
+}
+
+export function canApprove(role: UserRole | null | undefined): boolean {
+  return role === "owner";
+}
+
+export const COMPANY = {
+  name: "Pasupati Corrugated Industry",
+  shortName: "Pasupati Corrugated",
+  address: "Khudiram Pally, Eastern By-Pass Sevoke Road, Siliguri – 734 006.",
+  phones: "9434011320/9832390101",
+  email: "pasupaticorrugatedindustryslg@gmail.com",
+  gstNo: "19AATFP9099H1Z4",
+  city: "Siliguri",
+  defaultSignatory: "Mr. Amit Agarwal",
+} as const;
 
 export type ProductionStage =
   | "corrugation"
@@ -41,9 +60,16 @@ export const STAGES_ORDERED: ProductionStage[] = [
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   owner: "Owner",
+  management: "Management",
   office: "Office",
   store: "Store",
   floor: "Shop Floor",
+};
+
+export const STAGE_COUNTER_HINTS: Partial<Record<ProductionStage, string>> = {
+  corrugation: "1 count = 1 sheet (2-ply paper)",
+  paper_cutting: "1 count = 1 single paper sheet",
+  rs4_printing: "1 count = 1 box printed",
 };
 
 export const STAGE_LABELS: Record<ProductionStage, string> = {
@@ -157,8 +183,9 @@ export function docJob(id: number | string): string {
   return `JC-${id}`;
 }
 
-export function docPo(id: number | string): string {
-  return `PP-${id}`;
+export function docPo(id: number | string, poNumber?: string | null): string {
+  if (poNumber && poNumber.trim().length > 0) return poNumber.trim();
+  return `PCI/RMO/26-27/${String(id).padStart(3, "0")}`;
 }
 
 export function formatPaperLabel(p: {

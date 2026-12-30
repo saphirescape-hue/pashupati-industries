@@ -17,6 +17,7 @@ import {
   type Tone,
 } from "@/components/ui";
 import {
+  canViewFull,
   docJob,
   formatIn,
   formatKg,
@@ -51,7 +52,7 @@ export default async function JobsPage({
       .order("code"),
   ]);
   if (!me) redirect("/login");
-  const isOwner = me.role === "owner";
+  const isOwner = canViewFull(me.role);
   const filter = sp.filter || "active";
 
   const allJobs = jobsRes.data ?? [];

@@ -15,7 +15,7 @@ import {
   Flash,
   Section,
 } from "@/components/ui";
-import { ROLE_LABELS } from "@/lib/format";
+import { canApprove, canViewFull, ROLE_LABELS } from "@/lib/format";
 import { requireMe } from "@/lib/supabase/me";
 
 const OWNER_LINKS = [
@@ -24,9 +24,9 @@ const OWNER_LINKS = [
   { href: "/purchase", title: "Supplier Purchase Orders", desc: "Supplier POs, approvals, GRN & order invoices" },
   { href: "/tickets", title: "Supplier Issue Tickets", desc: "Receipt defects, short deliveries, rate issues" },
   { href: "/suppliers", title: "Suppliers", desc: "Paper mills and loose material vendors" },
-  { href: "/customers", title: "Customers & Units", desc: "Alkem, Zydus, plants and sections" },
+  { href: "/customers", title: "Customers & Units", desc: "Alkem, Zydus, SBL plants and sections" },
   { href: "/machines", title: "Machines & Counters", desc: "7 stage machines and pieces-per-count" },
-  { href: "/staff", title: "Staff & Roles", desc: "Owner, Office, Store, Shop Floor permissions" },
+  { href: "/staff", title: "Staff & Roles", desc: "Owner, Management, Office, Store, Shop Floor" },
 ];
 
 const STAFF_LINKS = [
@@ -44,13 +44,14 @@ export default async function MorePage({
 }) {
   const me = await requireMe();
   const sp = await searchParams;
-  const isOwner = me.role === "owner";
-  const links = isOwner ? OWNER_LINKS : STAFF_LINKS;
+  const fullView = canViewFull(me.role);
+  const isApprover = canApprove(me.role);
+  const links = fullView ? OWNER_LINKS : STAFF_LINKS;
 
   return (
     <PhoneShell
       title="More"
-      subtitle={isOwner ? "Masters, purchasing & account" : "Items, receiving & account"}
+      subtitle={fullView ? "Masters, purchasing & account" : "Items, receiving & account"}
       me={me}
     >
       <Flash error={sp.error} ok={sp.ok} />
@@ -85,19 +86,19 @@ export default async function MorePage({
             <Submit label="Sign out" className={BTN_SECONDARY} />
           </form>
 
-          {isOwner ? (
+          {isApprover ? (
             <>
               <form action={seedDemoDataAction}>
                 <Submit
                   label="Load sample demo data"
-                  confirmText="Replace current data with the realistic Pashupati Industries client-walkthrough sample dataset (5 items, 4 orders, 4 jobs, 3 supplier POs, 1 open ticket, weighed & low paper reels)?"
+                  confirmText="Replace current operational data with the Pasupati Corrugated Industry walkthrough dataset (all 168 real items, 9 customer units, 7 suppliers, sample orders, live JC-2, and PCI/RMO/26-27/047)?"
                   className={BTN_PRIMARY}
                 />
               </form>
               <form action={resetPrototypeAction}>
                 <Submit
-                  label="Reset prototype to baseline seed"
-                  confirmText="Delete all entered items, orders, jobs, POs, and tickets, and restore the baseline 13 plants, 7 machines, 54 papers, and 225 unweighed reels?"
+                  label="Reset to clean real masters"
+                  confirmText="Delete all operational orders, jobs, POs, and tickets, while keeping all 168 real box items, 9 customer units, 7 suppliers, 72 paper specs, and 225 opening unweighed reels?"
                   className={BTN_DANGER}
                 />
               </form>

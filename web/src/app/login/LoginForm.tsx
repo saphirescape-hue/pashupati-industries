@@ -5,10 +5,12 @@ import { loginAction } from "@/app/actions";
 import { BTN_PRIMARY, BTN_SECONDARY, Card, Field, Flash, INPUT_CLASS } from "@/components/ui";
 
 const DEMO_ACCOUNTS = [
-  { role: "Owner", email: "owner@pashupati.local", hint: "Approvals, roles, counters" },
-  { role: "Office", email: "office@pashupati.local", hint: "POs, dispatch, invoices" },
-  { role: "Store", email: "store@pashupati.local", hint: "Reels, loose stock, GRN" },
-  { role: "Shop Floor", email: "floor@pashupati.local", hint: "Stages & counters" },
+  { role: "Amit Agarwal (Owner)", email: "owner@pashupati.local", hint: "Full access & approvals" },
+  { role: "Aman Agarwal (Owner)", email: "aman@pashupati.local", hint: "Full access & approvals" },
+  { role: "Bina Agarwal (Mgmt)", email: "bina@pashupati.local", hint: "Sees all, no PO approval" },
+  { role: "Office Staff", email: "office@pashupati.local", hint: "Items, qty & dispatch" },
+  { role: "Storekeeper", email: "store@pashupati.local", hint: "RM reels, FG & GRN" },
+  { role: "Shop Floor", email: "floor@pashupati.local", hint: "Job cards & counters" },
 ];
 
 export function LoginForm({ nextPath }: { nextPath: string }) {

@@ -10,7 +10,7 @@ import {
   INPUT_CLASS,
   Notice,
 } from "@/components/ui";
-import { ROLE_LABELS, type UserRole } from "@/lib/format";
+import { canApprove, ROLE_LABELS, type UserRole } from "@/lib/format";
 import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
@@ -25,10 +25,10 @@ export default async function StaffPage({
     supabase.from("profiles").select("*").order("created_at"),
   ]);
   if (!me) redirect("/login");
-  const isOwner = me.role === "owner";
+  const isOwner = canApprove(me.role);
   const staff = staffRes.data;
 
-  const roles: UserRole[] = ["owner", "office", "store", "floor"];
+  const roles: UserRole[] = ["owner", "management", "office", "store", "floor"];
 
   return (
     <PhoneShell
@@ -58,7 +58,15 @@ export default async function StaffPage({
                   </p>
                   <p className="text-xs text-stone-500">{u.email}</p>
                 </div>
-                <Chip tone={u.role === "owner" ? "teal" : "neutral"}>
+                <Chip
+                  tone={
+                    u.role === "owner"
+                      ? "teal"
+                      : u.role === "management"
+                      ? "blue"
+                      : "neutral"
+                  }
+                >
                   {ROLE_LABELS[u.role]}
                 </Chip>
               </div>

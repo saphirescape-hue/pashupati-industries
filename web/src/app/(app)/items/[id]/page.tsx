@@ -22,6 +22,7 @@ import {
   Section,
 } from "@/components/ui";
 import {
+  canViewFull,
   FG_REASON_LABELS,
   formatDateTime,
   formatIn,
@@ -65,7 +66,7 @@ export default async function ItemDetailPage({
       .limit(15),
   ]);
   if (!me) redirect("/login");
-  const isOwner = me.role === "owner";
+  const isOwner = canViewFull(me.role);
 
   const item = itemRes.data;
   if (!item) notFound();

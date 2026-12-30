@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { PhoneShell } from "@/components/Shell";
 import { Notice } from "@/components/ui";
-import { docPo } from "@/lib/format";
+import { canViewFull, docPo } from "@/lib/format";
 import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 import { ReceiveForm } from "./ReceiveForm";
@@ -25,11 +25,11 @@ export default async function ReceiveGoodsPage({
   if (!po) notFound();
 
   const lines = linesRes.data ?? [];
-  const isOwner = me.role === "owner";
+  const isOwner = canViewFull(me.role);
 
   return (
     <PhoneShell
-      title={isOwner ? `Receive ${docPo(po.id)}` : "Receive Material"}
+      title={isOwner ? `Receive ${docPo(po.id, po.po_number)}` : "Receive Material"}
       subtitle={isOwner ? po.supplier_name : "Goods Receipt Note (GRN)"}
       backHref={`/purchase/${po.id}`}
       me={me}

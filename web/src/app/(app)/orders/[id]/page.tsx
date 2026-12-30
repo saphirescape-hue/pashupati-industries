@@ -21,6 +21,7 @@ import {
   Section,
 } from "@/components/ui";
 import {
+  canViewFull,
   docJob,
   formatDate,
   formatIn,
@@ -51,7 +52,7 @@ export default async function OrderDetailPage({
       .order("order_line_id"),
   ]);
   if (!me) redirect("/login");
-  const isOwner = me.role === "owner";
+  const isOwner = canViewFull(me.role);
 
   const lines = linesRes.data;
   if (!lines || lines.length === 0) {

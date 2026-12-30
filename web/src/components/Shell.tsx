@@ -4,6 +4,7 @@ import { ArrowLeft, Bell } from "lucide-react";
 import { BottomNav } from "./nav";
 import { RoleSwitcher } from "./client";
 import { HeaderHelpButton } from "./HelpTag";
+import { canViewFull } from "@/lib/format";
 import type { Profile } from "@/lib/supabase/me";
 import { switchDemoRoleAction } from "@/app/actions";
 
@@ -52,7 +53,7 @@ export function PhoneShell({
 
           {me ? (
             <div className="flex shrink-0 items-center gap-1.5">
-              <HeaderHelpButton isOwner={me.role === "owner"} />
+              <HeaderHelpButton isOwner={canViewFull(me.role)} />
               <Link
                 href="/alerts"
                 aria-label={
@@ -76,6 +77,7 @@ export function PhoneShell({
               <RoleSwitcher
                 currentRole={me.role}
                 currentName={me.full_name}
+                currentEmail={me.email}
                 onSwitch={switchDemoRoleAction}
               />
             </div>

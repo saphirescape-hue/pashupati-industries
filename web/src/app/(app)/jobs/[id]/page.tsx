@@ -27,6 +27,7 @@ import {
   type Tone,
 } from "@/components/ui";
 import {
+  canViewFull,
   docJob,
   docPo,
   formatDateTime,
@@ -35,6 +36,7 @@ import {
   formatPaperLabel,
   JOB_STATUS_LABELS,
   PO_STATUS_LABELS,
+  STAGE_COUNTER_HINTS,
   STAGE_LABELS,
   type JobStatus,
 } from "@/lib/format";
@@ -85,12 +87,12 @@ export default async function JobDetailPage({
         .order("name"),
       supabase
         .from("v_purchase_orders")
-        .select("id, supplier_name, status")
+        .select("id, po_number, supplier_name, status")
         .eq("job_card_id", jobId)
         .order("id", { ascending: false }),
     ]);
   if (!me) redirect("/login");
-  const isOwner = me.role === "owner";
+  const isOwner = canViewFull(me.role);
 
   const job = jobRes.data;
   if (!job) notFound();
@@ -287,7 +289,7 @@ export default async function JobDetailPage({
                     className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50/50 px-3 py-2 text-xs font-semibold text-teal-900 hover:bg-teal-50"
                   >
                     <span>
-                      {docPo(lpo.id)} · {lpo.supplier_name}
+                      {docPo(lpo.id, lpo.po_number)} · {lpo.supplier_name}
                     </span>
                     <Chip tone="amber">{PO_STATUS_LABELS[lpo.status]}</Chip>
                   </Link>
@@ -354,7 +356,10 @@ export default async function JobDetailPage({
                     <p className="text-xs text-stone-500">
                       {s.machine_name}
                       {s.has_counter
-                        ? ` · Counter (${formatIn(s.pcs_per_pulse)} pcs/count)`
+                        ? ` · ${
+                            STAGE_COUNTER_HINTS[s.stage] ||
+                            `Counter (${formatIn(s.pcs_per_pulse)} pcs/count)`
+                          }`
                         : " · Manual count"}
                     </p>
                   </div>

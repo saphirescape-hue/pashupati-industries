@@ -14,6 +14,7 @@ import {
   type Tone,
 } from "@/components/ui";
 import {
+  canViewFull,
   docPo,
   formatDateTime,
   formatIn,
@@ -43,7 +44,7 @@ export default async function TicketsPage({
     supabase.from("v_tickets").select("*").order("id", { ascending: false }),
   ]);
   if (!me) redirect("/login");
-  const isOwner = me.role === "owner";
+  const isOwner = canViewFull(me.role);
   const tickets = ticketsRes.data;
 
   const all = tickets ?? [];
@@ -107,7 +108,7 @@ export default async function TicketsPage({
                           href={`/purchase/${t.po_id}`}
                           className="font-semibold text-teal-700 underline"
                         >
-                          {docPo(t.po_id)}
+                          {docPo(t.po_id, t.po_number)}
                         </Link>{" "}
                         ·{" "}
                       </>

@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Pashupati Industries Ops",
+  title: "Pasupati Corrugated Industry",
   description:
-    "Orders, stock ledgers, job cards, production stages, and purchasing for Pashupati Industries.",
+    "Orders, stock ledgers, job cards, production stages, and purchasing for Pasupati Corrugated Industry, Siliguri.",
 };
 
 export const viewport: Viewport = {

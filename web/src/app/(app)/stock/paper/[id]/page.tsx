@@ -20,6 +20,7 @@ import {
   Section,
 } from "@/components/ui";
 import {
+  canViewFull,
   formatDate,
   formatIn,
   formatKg,
@@ -50,7 +51,7 @@ export default async function PaperDetailPage({
       .order("id", { ascending: false }),
   ]);
   if (!me) redirect("/login");
-  const isOwner = me.role === "owner";
+  const isOwner = canViewFull(me.role);
 
   const stock = stockRes.data;
   if (!stock) notFound();

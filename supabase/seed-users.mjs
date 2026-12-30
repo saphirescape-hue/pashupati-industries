@@ -3,7 +3,9 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 export const DEMO_USERS = [
-  { email: "owner@pashupati.local", fullName: "Proprietor", role: "owner" },
+  { email: "owner@pashupati.local", fullName: "Amit Agarwal", role: "owner" },
+  { email: "aman@pashupati.local", fullName: "Aman Agarwal", role: "owner" },
+  { email: "bina@pashupati.local", fullName: "Bina Agarwal", role: "management" },
   { email: "office@pashupati.local", fullName: "Office Staff", role: "office" },
   { email: "store@pashupati.local", fullName: "Storekeeper", role: "store" },
   { email: "floor@pashupati.local", fullName: "Shop Floor", role: "floor" },

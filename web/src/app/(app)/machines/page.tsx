@@ -12,7 +12,7 @@ import {
   INPUT_CLASS,
   Notice,
 } from "@/components/ui";
-import { docJob, formatIn, STAGE_LABELS } from "@/lib/format";
+import { canApprove, docJob, formatIn, STAGE_COUNTER_HINTS, STAGE_LABELS } from "@/lib/format";
 import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
@@ -27,7 +27,7 @@ export default async function MachinesPage({
     supabase.from("v_machine_status").select("*").order("machine_id"),
   ]);
   if (!me) redirect("/login");
-  const isOwner = me.role === "owner";
+  const isOwner = canApprove(me.role);
   const machines = machinesRes.data;
 
   return (
@@ -61,6 +61,11 @@ export default async function MachinesPage({
                 <p className="text-xs text-stone-500">
                   Stage: {STAGE_LABELS[m.stage]}
                 </p>
+                {STAGE_COUNTER_HINTS[m.stage] ? (
+                  <p className="text-[11px] font-medium text-teal-800">
+                    {STAGE_COUNTER_HINTS[m.stage]}
+                  </p>
+                ) : null}
               </div>
               <div className="flex flex-col items-end gap-1">
                 {m.has_counter ? (

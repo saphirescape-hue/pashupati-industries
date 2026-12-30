@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { PhoneShell } from "@/components/Shell";
 import { Notice } from "@/components/ui";
+import { canViewFull } from "@/lib/format";
 import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 import { NewOrderForm } from "./NewOrderForm";
@@ -24,7 +25,7 @@ export default async function NewOrderPage() {
       .order("code"),
   ]);
   if (!me) redirect("/login");
-  const isOwner = me.role === "owner";
+  const isOwner = canViewFull(me.role);
 
   return (
     <PhoneShell
@@ -34,8 +35,8 @@ export default async function NewOrderPage() {
     >
       {!isOwner ? (
         <Notice tone="amber">
-          Only the <strong>Owner</strong> can create new Customer Purchase Orders.
-          Switch to Owner in the top bar to enter a PO.
+          Only <strong>Owner / Management</strong> can create new Customer Purchase
+          Orders. Switch role in the top bar to enter a PO.
         </Notice>
       ) : (
         <NewOrderForm

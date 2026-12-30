@@ -67,7 +67,15 @@ export default async function SuppliersPage({
             <input
               name="supplies"
               className={INPUT_CLASS}
-              placeholder="Kraft reels, stitching wire, gum…"
+              placeholder="Reel (Paper), Wire, Gum, Strapping Rolls…"
+            />
+          </Field>
+          <Field label="Address (optional — printed on PO)">
+            <textarea
+              name="address"
+              rows={2}
+              className={INPUT_CLASS}
+              placeholder="Full supplier address for official PO letterhead"
             />
           </Field>
           <Submit label="Save supplier" className={BTN_PRIMARY} />
@@ -91,6 +99,11 @@ export default async function SuppliersPage({
                 <p className="text-[11px] text-stone-500">
                   {[s.email, s.phone].filter(Boolean).join(" · ") || "No contact info"}
                 </p>
+                {s.address ? (
+                  <p className="mt-0.5 text-[11px] text-stone-400">
+                    {s.address.replace(/\s*\n\s*/g, ", ")}
+                  </p>
+                ) : null}
               </div>
               <form action={toggleSupplierActiveAction}>
                 <input type="hidden" name="id" value={s.id} />

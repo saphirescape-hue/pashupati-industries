@@ -100,10 +100,10 @@ export const HELP_TERMS: Record<HelpTermKey, HelpTermInfo> = {
     ownerOnly: true,
   },
   PP: {
-    tag: "PP",
+    tag: "PO",
     title: "Supplier Purchase Order",
     meaning:
-      "Order (like PP-1) placed by Pashupati Industries with a paper mill or consumable supplier.",
+      "Order (like PCI/RMO/26-27/047) placed by Pasupati Corrugated Industry with a paper mill or consumable supplier.",
     ownerOnly: true,
   },
 };

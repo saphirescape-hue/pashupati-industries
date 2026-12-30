@@ -216,7 +216,7 @@ export default async function StockPage({
                     name="low_stock_reels"
                     type="number"
                     min={0}
-                    defaultValue={3}
+                    defaultValue={2}
                     className={INPUT_CLASS}
                   />
                 </Field>

@@ -14,7 +14,7 @@ import {
   Fold,
   INPUT_CLASS,
 } from "@/components/ui";
-import { formatIn, formatRupee } from "@/lib/format";
+import { canViewFull, formatIn, formatRupee } from "@/lib/format";
 import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
@@ -31,7 +31,7 @@ export default async function ItemsPage({
     supabase.from("v_fg_stock").select("*").order("code"),
   ]);
   if (!me) redirect("/login");
-  const isOwner = me.role === "owner";
+  const isOwner = canViewFull(me.role);
   const items = itemsRes.data;
 
   const filtered = (items ?? []).filter((it) => {
@@ -105,7 +105,7 @@ export default async function ItemsPage({
                 type="number"
                 min="1"
                 required
-                defaultValue={50}
+                defaultValue={10}
                 className={INPUT_CLASS}
               />
             </Field>

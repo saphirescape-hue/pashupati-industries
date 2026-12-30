@@ -211,6 +211,7 @@ export interface Database {
           email: string | null;
           phone: string | null;
           supplies: string;
+          address: string;
           active: boolean;
           created_at: string;
         };
@@ -219,6 +220,7 @@ export interface Database {
           email?: string | null;
           phone?: string | null;
           supplies?: string;
+          address?: string;
           active?: boolean;
         };
         Update: {
@@ -226,6 +228,7 @@ export interface Database {
           email?: string | null;
           phone?: string | null;
           supplies?: string;
+          address?: string;
           active?: boolean;
         };
         Relationships: [];
@@ -387,6 +390,7 @@ export interface Database {
           supplier_id: number;
           status: PurchaseStatus;
           job_card_id: number | null;
+          po_number: string | null;
           approved_by: string | null;
           approved_at: string | null;
           sent_at: string | null;
@@ -397,11 +401,13 @@ export interface Database {
           supplier_id: number;
           status?: PurchaseStatus;
           job_card_id?: number | null;
+          po_number?: string | null;
           created_by?: string | null;
         };
         Update: {
           supplier_id?: number;
           status?: PurchaseStatus;
+          po_number?: string | null;
         };
         Relationships: [];
       };
@@ -811,6 +817,9 @@ export interface Database {
           line_value: number;
           received_qty: number;
           received_reels: number;
+          paper_bf: number | null;
+          paper_gsm: number | null;
+          paper_width_inch: number | null;
         };
         Relationships: [];
       };
@@ -829,6 +838,7 @@ export interface Database {
           days_left: number;
           urgency: "overdue" | "due_today" | "due_soon" | "ok";
           is_alert: boolean;
+          po_number: string;
         };
         Relationships: [];
       };
@@ -855,6 +865,9 @@ export interface Database {
           min_days_left: number | null;
           overdue_invoices: number;
           due_soon_invoices: number;
+          po_number: string;
+          supplier_address: string;
+          approved_by_name: string | null;
         };
         Relationships: [];
       };
@@ -878,6 +891,7 @@ export interface Database {
           resolved_by: string | null;
           resolved_by_name: string | null;
           created_at: string;
+          po_number: string;
         };
         Relationships: [];
       };

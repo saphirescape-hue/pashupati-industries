@@ -10,13 +10,17 @@ import type {
   StockDirection,
   UserRole,
 } from "@/lib/format";
-import { formatDate, formatRupee } from "@/lib/format";
+import { canViewFull, formatDate, formatRupee } from "@/lib/format";
 import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
 const DEMO_PASS = "pashupati123";
-const DEMO_EMAILS: Record<UserRole, string> = {
+const DEMO_EMAILS: Record<string, string> = {
+  amit: "owner@pashupati.local",
   owner: "owner@pashupati.local",
+  aman: "aman@pashupati.local",
+  bina: "bina@pashupati.local",
+  management: "bina@pashupati.local",
   office: "office@pashupati.local",
   store: "store@pashupati.local",
   floor: "floor@pashupati.local",
@@ -126,8 +130,8 @@ export async function loginAction(
 }
 
 export async function switchDemoRoleAction(formData: FormData): Promise<void> {
-  const role = str(formData, "role") as UserRole;
-  const email = DEMO_EMAILS[role];
+  const key = str(formData, "account") || str(formData, "role");
+  const email = DEMO_EMAILS[key];
   if (!email) return;
 
   const supabase = await db();
@@ -214,6 +218,7 @@ export async function addSupplierAction(
   const email = optStr(formData, "email");
   const phone = optStr(formData, "phone");
   const supplies = str(formData, "supplies");
+  const address = str(formData, "address");
 
   if (!name) return { error: "Enter supplier name." };
 
@@ -223,6 +228,7 @@ export async function addSupplierAction(
     email,
     phone,
     supplies,
+    address,
   });
   if (error) return { error: cleanError(error, "Could not add supplier.") };
 
@@ -408,7 +414,7 @@ export async function addPaperAction(
   const widthInch = num(formData, "width_inch");
   const colour = str(formData, "colour") || "Kraft";
   const lowStockKg = num(formData, "low_stock_kg") ?? 500;
-  const lowStockReels = int(formData, "low_stock_reels") ?? 3;
+  const lowStockReels = int(formData, "low_stock_reels") ?? 2;
 
   if (!bf || !gsm || !widthInch || bf <= 0 || gsm <= 0 || widthInch <= 0) {
     return { error: "Enter valid BF, GSM, and width in inches." };
@@ -1148,12 +1154,13 @@ export async function createSupplierPoAction(
   formData: FormData
 ): Promise<ActionState> {
   const supplierId = int(formData, "supplier_id");
+  const poNumber = optStr(formData, "po_number");
   if (!supplierId) return { error: "Choose a supplier." };
 
   const supabase = await db();
   const { data: po, error } = await supabase
     .from("purchase_orders")
-    .insert({ supplier_id: supplierId, status: "draft" })
+    .insert({ supplier_id: supplierId, status: "draft", po_number: poNumber })
     .select("id")
     .single();
 
@@ -1162,7 +1169,8 @@ export async function createSupplierPoAction(
   }
 
   revalidateAll();
-  redirect(`/purchase/${po.id}?ok=Draft+PO+PP-${po.id}+created`);
+  const label = poNumber || `PCI/RMO/26-27/${String(po.id).padStart(3, "0")}`;
+  redirect(`/purchase/${po.id}?ok=${encodeURIComponent(`Draft PO ${label} created`)}`);
 }
 
 export async function addPoLineAction(
@@ -1310,8 +1318,8 @@ export async function addSupplierInvoiceAction(
   formData: FormData
 ): Promise<ActionState> {
   const me = await getMe();
-  if (me?.role !== "owner") {
-    return { error: "Only the owner can manage supplier invoices and payables." };
+  if (!canViewFull(me?.role)) {
+    return { error: "Only Owner or Management can manage supplier invoices and payables." };
   }
   const poId = int(formData, "po_id");
   const invoiceNo = str(formData, "invoice_no");
@@ -1399,8 +1407,8 @@ export async function recordInvoicePaymentAction(
   formData: FormData
 ): Promise<ActionState> {
   const me = await getMe();
-  if (me?.role !== "owner") {
-    return { error: "Only the owner can update invoice payments and deadlines." };
+  if (!canViewFull(me?.role)) {
+    return { error: "Only Owner or Management can update invoice payments and deadlines." };
   }
   const poId = int(formData, "po_id");
   const invoiceId = int(formData, "invoice_id");

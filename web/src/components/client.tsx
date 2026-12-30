@@ -61,15 +61,60 @@ export function StateForm({
   );
 }
 
-const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
-  owner: "POs, rates, payables, approvals & masters",
-  office: "Item codes, quantities, dispatch & jobs",
-  store: "RM reels, FG stock & goods receipt",
-  floor: "Run job cards, 7 stages & counters",
-};
+const DEMO_SWITCH_ACCOUNTS: Array<{
+  key: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  desc: string;
+}> = [
+  {
+    key: "amit",
+    name: "Amit Agarwal",
+    email: "owner@pashupati.local",
+    role: "owner",
+    desc: "Owner · Full access & PO approvals",
+  },
+  {
+    key: "aman",
+    name: "Aman Agarwal",
+    email: "aman@pashupati.local",
+    role: "owner",
+    desc: "Owner · Full access & PO approvals",
+  },
+  {
+    key: "bina",
+    name: "Bina Agarwal",
+    email: "bina@pashupati.local",
+    role: "management",
+    desc: "Management · Sees everything, no PO approval",
+  },
+  {
+    key: "office",
+    name: "Office Staff",
+    email: "office@pashupati.local",
+    role: "office",
+    desc: "Item codes, quantities, dispatch & jobs",
+  },
+  {
+    key: "store",
+    name: "Storekeeper",
+    email: "store@pashupati.local",
+    role: "store",
+    desc: "RM reels, FG stock & goods receipt",
+  },
+  {
+    key: "floor",
+    name: "Shop Floor",
+    email: "floor@pashupati.local",
+    role: "floor",
+    desc: "Run job cards, 7 stages & counters",
+  },
+];
 
 const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
   owner: "bg-teal-100 text-teal-900 border-teal-300",
+  management: "bg-indigo-100 text-indigo-900 border-indigo-300",
   office: "bg-sky-100 text-sky-900 border-sky-300",
   store: "bg-amber-100 text-amber-900 border-amber-300",
   floor: "bg-violet-100 text-violet-900 border-violet-300",
@@ -78,15 +123,20 @@ const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
 export function RoleSwitcher({
   currentRole,
   currentName,
+  currentEmail,
   onSwitch,
 }: {
   currentRole: UserRole;
   currentName: string;
+  currentEmail?: string;
   onSwitch: (formData: FormData) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
-  const roles: UserRole[] = ["owner", "office", "store", "floor"];
+  const shortLabel =
+    currentName.split(" ")[0] && (currentRole === "owner" || currentRole === "management")
+      ? currentName.split(" ")[0]
+      : ROLE_LABELS[currentRole];
 
   return (
     <div className="relative">
@@ -98,7 +148,7 @@ export function RoleSwitcher({
         disabled={pending}
         className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition disabled:opacity-70 ${ROLE_BADGE_CLASSES[currentRole]}`}
       >
-        <span>{pending ? "Switching…" : ROLE_LABELS[currentRole]}</span>
+        <span>{pending ? "Switching…" : shortLabel}</span>
         <span className="text-[10px] opacity-70">▼</span>
       </button>
 
@@ -110,45 +160,52 @@ export function RoleSwitcher({
             onClick={() => setOpen(false)}
             className="fixed inset-0 z-40 cursor-default bg-black/15"
           />
-          <div className="absolute right-0 z-50 mt-2 w-64 rounded-2xl border border-[var(--border)] bg-white p-2 shadow-xl">
+          <div className="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-[var(--border)] bg-white p-2 shadow-xl">
             <div className="border-b border-stone-100 px-2.5 py-2">
-              <p className="text-xs font-semibold text-stone-800">{currentName}</p>
+              <p className="text-xs font-semibold text-stone-800">
+                {currentName} · {ROLE_LABELS[currentRole]}
+              </p>
               <p className="text-[11px] text-stone-500">
-                1-click demo role switcher (real RLS session)
+                1-click user switcher (real RLS session)
               </p>
             </div>
             <div className="mt-1.5 space-y-1">
-              {roles.map((r) => (
-                <form
-                  key={r}
-                  action={(fd) => {
-                    setOpen(false);
-                    startTransition(async () => {
-                      await onSwitch(fd);
-                    });
-                  }}
-                >
-                  <input type="hidden" name="role" value={r} />
-                  <button
-                    type="submit"
-                    className={`flex w-full items-start justify-between rounded-xl px-2.5 py-2 text-left transition ${
-                      r === currentRole
-                        ? "bg-teal-50 text-teal-900"
-                        : "hover:bg-stone-50 text-stone-800"
-                    }`}
+              {DEMO_SWITCH_ACCOUNTS.map((acc) => {
+                const isActive = currentEmail
+                  ? acc.email.toLowerCase() === currentEmail.toLowerCase()
+                  : acc.role === currentRole;
+                return (
+                  <form
+                    key={acc.key}
+                    action={(fd) => {
+                      setOpen(false);
+                      startTransition(async () => {
+                        await onSwitch(fd);
+                      });
+                    }}
                   >
-                    <div>
-                      <p className="text-xs font-semibold">{ROLE_LABELS[r]}</p>
-                      <p className="text-[11px] text-stone-500">
-                        {ROLE_DESCRIPTIONS[r]}
-                      </p>
-                    </div>
-                    {r === currentRole ? (
-                      <span className="text-[11px] font-bold text-teal-700">Active</span>
-                    ) : null}
-                  </button>
-                </form>
-              ))}
+                    <input type="hidden" name="account" value={acc.key} />
+                    <button
+                      type="submit"
+                      className={`flex w-full items-start justify-between rounded-xl px-2.5 py-2 text-left transition ${
+                        isActive
+                          ? "bg-teal-50 text-teal-900"
+                          : "hover:bg-stone-50 text-stone-800"
+                      }`}
+                    >
+                      <div>
+                        <p className="text-xs font-semibold">{acc.name}</p>
+                        <p className="text-[11px] text-stone-500">{acc.desc}</p>
+                      </div>
+                      {isActive ? (
+                        <span className="shrink-0 text-[11px] font-bold text-teal-700">
+                          Active
+                        </span>
+                      ) : null}
+                    </button>
+                  </form>
+                );
+              })}
             </div>
           </div>
         </>

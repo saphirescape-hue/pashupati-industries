@@ -5,6 +5,8 @@ import { HelpTag } from "@/components/HelpTag";
 import { PhoneShell } from "@/components/Shell";
 import { Card, Chip, Empty, Flash, Section, type Tone } from "@/components/ui";
 import {
+  canViewFull,
+  COMPANY,
   docJob,
   formatIn,
   STAGE_LABELS,
@@ -62,7 +64,7 @@ export default async function TodayPage({
   ]);
 
   if (!me) redirect("/login");
-  const isOwner = me.role === "owner";
+  const isOwner = canViewFull(me.role);
 
   const s = (summaryRes.data ?? {
     open_lines: 0,
@@ -205,7 +207,7 @@ export default async function TodayPage({
   };
 
   return (
-    <PhoneShell title="Today" subtitle="Pashupati Industries" me={me}>
+    <PhoneShell title="Today" subtitle={COMPANY.name} me={me}>
       <Flash error={sp.error} ok={sp.ok} />
 
       <Section title="Operations summary">

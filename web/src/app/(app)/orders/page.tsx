@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { HelpTag } from "@/components/HelpTag";
 import { PhoneShell } from "@/components/Shell";
 import { BTN_PRIMARY, Card, Chip, Empty, Flash } from "@/components/ui";
-import { formatDate, formatIn, formatPlantLabel } from "@/lib/format";
+import { canViewFull, formatDate, formatIn, formatPlantLabel } from "@/lib/format";
 import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
@@ -23,7 +23,7 @@ export default async function OrdersPage({
       .order("order_id", { ascending: false }),
   ]);
   if (!me) redirect("/login");
-  const isOwner = me.role === "owner";
+  const isOwner = canViewFull(me.role);
 
   const filter =
     sp.filter === "ready" || sp.filter === "need_jc" || sp.filter === "all"

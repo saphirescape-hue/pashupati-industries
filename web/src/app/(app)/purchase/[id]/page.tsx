@@ -29,6 +29,9 @@ import {
 } from "@/components/ui";
 import {
   addDaysIsoDate,
+  canApprove,
+  canViewFull,
+  COMPANY,
   daysUntilIsoDate,
   docJob,
   docPo,
@@ -104,7 +107,9 @@ export default async function PurchaseDetailPage({
   const looseMaterials = looseRes.data ?? [];
 
   const isDraft = po.status === "draft";
-  const isOwner = me.role === "owner";
+  const isOwner = canViewFull(me.role);
+  const canApprovePo = canApprove(me.role);
+  const poCode = docPo(po.id, po.po_number);
   const urgentInvoices = isOwner
     ? invoices.filter((inv) => {
         const payable = Number(inv.amount) - Number(inv.paid_amount);
@@ -115,20 +120,26 @@ export default async function PurchaseDetailPage({
     (inv) => daysUntilIsoDate(inv.due_date) < 0
   );
 
-  const emailSubject = `Purchase Order ${docPo(po.id)} - Pashupati Industries`;
+  const emailSubject = `Purchase Order ${poCode} - ${COMPANY.name}`;
   const emailBody = [
     `Dear ${po.supplier_name},`,
     "",
-    `Please supply the following materials under Purchase Order ${docPo(po.id)}:`,
+    `Please find below the items for Purchase Order ${poCode}:`,
     ...lines.map(
       (l, idx) =>
-        `${idx + 1}. ${l.material_name} — ${formatIn(l.qty)} ${l.unit}${
-          l.reels ? ` (${l.reels} reels)` : ""
-        }${Number(l.rate) > 0 ? ` @ ${formatRupee(l.rate)}/${l.unit}` : ""}`
+        `${idx + 1}. ${l.material_name} — ${
+          l.reels
+            ? `${l.reels} reels (${formatIn(l.qty)} ${l.unit})`
+            : `${formatIn(l.qty)} ${l.unit}`
+        }`
     ),
     "",
-    "Regards,",
-    "Pashupati Industries",
+    `PLEASE NOTE OUR GST No:- ${COMPANY.gstNo}`,
+    "",
+    "Thanking You,",
+    po.approved_by_name ? `Mr. ${po.approved_by_name}` : COMPANY.defaultSignatory,
+    COMPANY.name,
+    COMPANY.city,
   ].join("\n");
 
   const mailtoHref = `mailto:${encodeURIComponent(
@@ -139,7 +150,7 @@ export default async function PurchaseDetailPage({
 
   return (
     <PhoneShell
-      title={isOwner ? docPo(po.id) : "Incoming Material"}
+      title={isOwner ? poCode : "Incoming Material"}
       subtitle={isOwner ? po.supplier_name : "Items & goods receipt (GRN)"}
       backHref="/purchase"
       me={me}
@@ -216,13 +227,25 @@ export default async function PurchaseDetailPage({
           </div>
         ) : null}
 
+        {isOwner ? (
+          <Link href={`/purchase/${po.id}/print`} className={BTN_SECONDARY}>
+            Print / View Official Letterhead PO
+          </Link>
+        ) : null}
+
         {isOwner && isDraft ? (
           <div className="space-y-2 pt-1">
+            {!canApprovePo ? (
+              <Notice tone="amber">
+                Only <strong>Owner (Amit / Aman Agarwal)</strong> can approve a
+                supplier PO. Switch account in the top bar to approve.
+              </Notice>
+            ) : null}
             <form action={approveSupplierPoAction}>
               <input type="hidden" name="po_id" value={po.id} />
               <Submit
                 label="Approve PO (Owner)"
-                disabled={lines.length === 0}
+                disabled={!canApprovePo || lines.length === 0}
                 className={BTN_PRIMARY}
               />
             </form>
@@ -230,7 +253,7 @@ export default async function PurchaseDetailPage({
               <input type="hidden" name="po_id" value={po.id} />
               <Submit
                 label="Cancel draft PO"
-                confirmText={`Cancel ${docPo(po.id)}?`}
+                confirmText={`Cancel ${poCode}?`}
                 className={BTN_DANGER}
               />
             </form>
@@ -263,7 +286,7 @@ export default async function PurchaseDetailPage({
               <input type="hidden" name="po_id" value={po.id} />
               <Submit
                 label="Cancel PO"
-                confirmText={`Cancel ${docPo(po.id)}?`}
+                confirmText={`Cancel ${poCode}?`}
                 className={BTN_DANGER}
               />
             </form>

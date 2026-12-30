@@ -17,6 +17,7 @@ import {
   type Tone,
 } from "@/components/ui";
 import {
+  canViewFull,
   docPo,
   formatDate,
   PO_STATUS_LABELS,
@@ -55,7 +56,7 @@ export default async function PurchasePage({
       .order("name"),
   ]);
   if (!me) redirect("/login");
-  const isOwner = me.role === "owner";
+  const isOwner = canViewFull(me.role);
 
   const allPos = (posRes.data ?? []).filter((p) =>
     isOwner ? true : p.status !== "draft" && p.status !== "cancelled"
@@ -130,6 +131,16 @@ export default async function PurchasePage({
                   ))}
                 </select>
               </Field>
+              <Field
+                label="PO Number (optional)"
+                hint="Leave blank to auto-number as PCI/RMO/26-27/xxx"
+              >
+                <input
+                  name="po_number"
+                  className={INPUT_CLASS}
+                  placeholder="e.g. PCI/RMO/26-27/050"
+                />
+              </Field>
               <Submit label="Create draft PO" className={BTN_PRIMARY} />
             </StateForm>
           )}
@@ -171,7 +182,7 @@ export default async function PurchasePage({
                     {isOwner ? (
                       <>
                         <p className="flex flex-wrap items-center gap-1 text-sm font-bold text-stone-900">
-                          <HelpTag term="PP" label={docPo(po.id)} />
+                          <HelpTag term="PP" label={docPo(po.id, po.po_number)} />
                           <span>· {po.supplier_name}</span>
                         </p>
                         <p className="text-xs text-stone-500">

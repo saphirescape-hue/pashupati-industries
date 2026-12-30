@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { canViewFull } from "@/lib/format";
 import { getMe } from "@/lib/supabase/me";
 import { db } from "@/lib/supabase/server";
 
@@ -17,7 +18,7 @@ export async function GET(
   if (!me) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (me.role !== "owner") {
+  if (!canViewFull(me.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

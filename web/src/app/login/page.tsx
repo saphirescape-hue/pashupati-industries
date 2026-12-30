@@ -11,8 +11,8 @@ export default async function LoginPage({
 
   return (
     <PhoneShell
-      title="Pashupati Industries"
-      subtitle="Corrugated Box Operations · Local Prototype"
+      title="Pasupati Corrugated Industry"
+      subtitle="Siliguri · Corrugated Box Operations"
       showNav={false}
     >
       <div className="pt-2 space-y-3">
